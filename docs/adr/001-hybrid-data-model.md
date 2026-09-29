@@ -41,4 +41,3 @@ Trade-offs:
 - validation is split between PostgreSQL and application layer
 - JSONB data requires explicit schema validation
 - architecture is more complex than a purely relational model
-- 
