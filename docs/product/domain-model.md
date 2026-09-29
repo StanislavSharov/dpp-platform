@@ -1,6 +1,6 @@
 # Domain Model v1
 
-```mermaid
+```mermaid```
 erDiagram
 
     USER ||--o{ MEMBERSHIP : has
