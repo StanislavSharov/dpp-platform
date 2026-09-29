@@ -86,6 +86,9 @@ model Product {
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   category     ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
+  batches     ProductBatch[]
+  batteryData BatteryProductData?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -94,3 +97,46 @@ model Product {
   @@index([categoryId])
 }
 
+//партія, Кожна партія повинна знати, до якого Product вона належить
+model ProductBatch {
+  id             String    @id @default(uuid()) @db.Uuid
+  productId      String    @db.Uuid
+  batchNumber    String
+  manufacturedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items ProductItem[]
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, batchNumber])
+}
+
+model ProductItem {
+  id           String @id @default(uuid()) @db.Uuid
+  batchId      String @db.Uuid
+  serialNumber String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  productBatch ProductBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, serialNumber])
+}
+
+model BatteryProductData {
+  id             String   @id @default(uuid()) @db.Uuid
+  productId      String   @unique @db.Uuid
+  chemistry      String?
+  nominalVoltage Decimal? @db.Decimal(10, 3)
+  capacityAh     Decimal? @db.Decimal(10, 3)
+  energyWh       Decimal? @db.Decimal(10, 3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
