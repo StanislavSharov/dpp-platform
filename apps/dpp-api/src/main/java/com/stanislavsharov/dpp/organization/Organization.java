@@ -54,4 +54,8 @@ public class Organization {
         return updatedAt;
     }
 
+    public void update(String name, String slug) {
+        this.name = name;
+        this.slug = slug;
+    }
 }

@@ -7,4 +7,5 @@ import java.util.UUID;
 public interface OrganizationRepository extends JpaRepository<Organization, UUID>{
 
     boolean existsBySlug(String slug);
+    boolean existsBySlugAndIdNot(String slug, UUID id);
 }

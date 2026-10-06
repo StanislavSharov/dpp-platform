@@ -72,4 +72,19 @@ public class OrganizationController {
 
         return ResponseEntity.ok(responses);
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<OrganizationResponse> update (@Valid @RequestBody CreateOrganizationRequest request,@PathVariable UUID id){
+
+        Organization organization = organizationService.update(id,request.name(), request.slug());
+        OrganizationResponse response = new OrganizationResponse(organization.getId(), organization.getName(), organization.getSlug(), organization.getCreatedAt(), organization.getUpdatedAt());
+
+        return ResponseEntity.ok(response);
+
+    }
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        organizationService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
 }

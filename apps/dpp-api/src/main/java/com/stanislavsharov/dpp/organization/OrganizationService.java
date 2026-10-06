@@ -2,6 +2,7 @@ package com.stanislavsharov.dpp.organization;
 
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,5 +39,25 @@ public class OrganizationService {
 
     public List<Organization> findAll() {
         return organizationRepository.findAll();
+    }
+
+    @Transactional
+    public Organization update(UUID id, String name, String slug) {
+        Organization organization = findById(id);
+
+        if (organizationRepository.existsBySlugAndIdNot(slug, id)) {
+            throw new OrganizationAlreadyExistsException(slug);
+        }
+
+        organization.update(name, slug);
+        // Flush before mapping the response so updatedAt includes this update.
+        return organizationRepository.saveAndFlush(organization);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Organization organization = findById(id);
+        organizationRepository.delete(organization);
+        organizationRepository.flush();
     }
 }
