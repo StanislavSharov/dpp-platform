@@ -3,6 +3,9 @@ package com.stanislavsharov.dpp.organization;
 
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+import java.util.UUID;
+
 @Service
 public class OrganizationService {
 
@@ -20,5 +23,15 @@ public class OrganizationService {
 
         Organization organization = new Organization(name, slug);
         return organizationRepository.save(organization);
+    }
+
+    public Organization findById (UUID id){
+
+        Optional <Organization> organization = organizationRepository.findById(id);
+
+        if(organization.isEmpty()){
+            throw new OrganizationNotFoundException(id);
+        }
+        return  organization.get();
     }
 }

@@ -4,10 +4,9 @@ package com.stanislavsharov.dpp.organization;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/organizations")
@@ -31,6 +30,19 @@ public class OrganizationController {
         OrganizationResponse response = new OrganizationResponse(organization.getId(), organization.getName(), organization.getSlug(), organization.getCreatedAt(), organization.getUpdatedAt());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+
+    }
+    @GetMapping("/id")
+    public ResponseEntity <OrganizationResponse> findById (@PathVariable UUID id){
+        Organization organization = organizationService.findById(id);
+        OrganizationResponse response =
+                new OrganizationResponse(
+                        organization.getId(),
+                        organization.getName(),
+                        organization.getSlug(),
+                        organization.getCreatedAt(),
+                        organization.getUpdatedAt());
+        return ResponseEntity.ok(response);
 
     }
 }

@@ -17,4 +17,15 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body((Map.of("message", exception.getMessage())));
     }
+
+    @ExceptionHandler(OrganizationNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleOrganizationNotFound(
+            OrganizationNotFoundException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(Map.of(
+                        "message", exception.getMessage()
+                ));
+    }
 }
