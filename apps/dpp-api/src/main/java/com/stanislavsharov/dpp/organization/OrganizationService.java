@@ -3,6 +3,7 @@ package com.stanislavsharov.dpp.organization;
 
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,5 +34,9 @@ public class OrganizationService {
             throw new OrganizationNotFoundException(id);
         }
         return  organization.get();
+    }
+
+    public List<Organization> findAll() {
+        return organizationRepository.findAll();
     }
 }

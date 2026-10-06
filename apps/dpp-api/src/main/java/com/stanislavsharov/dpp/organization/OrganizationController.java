@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -32,7 +34,7 @@ public class OrganizationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
 
     }
-    @GetMapping("/id")
+    @GetMapping("/{id}")
     public ResponseEntity <OrganizationResponse> findById (@PathVariable UUID id){
         Organization organization = organizationService.findById(id);
         OrganizationResponse response =
@@ -44,5 +46,30 @@ public class OrganizationController {
                         organization.getUpdatedAt());
         return ResponseEntity.ok(response);
 
+    }
+    @GetMapping
+    public ResponseEntity<List<OrganizationResponse>> findAll() {
+
+        List<Organization> organizations =
+                organizationService.findAll();
+
+        List<OrganizationResponse> responses =
+                new ArrayList<>();
+
+        for (Organization organization : organizations) {
+
+            OrganizationResponse response =
+                    new OrganizationResponse(
+                            organization.getId(),
+                            organization.getName(),
+                            organization.getSlug(),
+                            organization.getCreatedAt(),
+                            organization.getUpdatedAt()
+                    );
+
+            responses.add(response);
+        }
+
+        return ResponseEntity.ok(responses);
     }
 }
