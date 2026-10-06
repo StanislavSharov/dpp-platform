@@ -13,6 +13,11 @@ public class OrganizationService {
     }
 
     public Organization create (String name, String slug){
+
+        if(organizationRepository.existsBySlug(slug)){
+            throw new OrganizationAlreadyExistsException(slug);
+        }
+
         Organization organization = new Organization(name, slug);
         return organizationRepository.save(organization);
     }
