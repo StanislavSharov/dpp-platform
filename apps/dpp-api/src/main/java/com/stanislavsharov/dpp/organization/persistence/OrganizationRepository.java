@@ -1,5 +1,6 @@
-package com.stanislavsharov.dpp.organization;
+package com.stanislavsharov.dpp.organization.persistence;
 
+import com.stanislavsharov.dpp.organization.domain.Organization;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;

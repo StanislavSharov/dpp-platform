@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.organization;
+package com.stanislavsharov.dpp.organization.domain;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;

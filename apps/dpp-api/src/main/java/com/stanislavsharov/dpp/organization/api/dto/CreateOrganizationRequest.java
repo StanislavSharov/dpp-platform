@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.organization;
+package com.stanislavsharov.dpp.organization.api.dto;
 
 // Які дані клієнт має право передати при створенні Organization.
 

@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.organization;
+package com.stanislavsharov.dpp.organization.domain;
 
 import java.util.UUID;
 

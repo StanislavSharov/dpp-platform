@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.organization;
+package com.stanislavsharov.dpp.organization.api.dto;
 
 import java.time.Instant;
 import java.util.UUID;

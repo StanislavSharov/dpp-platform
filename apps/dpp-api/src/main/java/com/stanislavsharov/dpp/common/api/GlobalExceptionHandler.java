@@ -1,0 +1,89 @@
+package com.stanislavsharov.dpp.common.api;
+
+import com.stanislavsharov.dpp.organization.domain.OrganizationAlreadyExistsException;
+import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(OrganizationAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleOrganizationAlreadyExists(OrganizationAlreadyExistsException exception) {
+        return error(HttpStatus.CONFLICT, "ORGANIZATION_ALREADY_EXISTS", exception.getMessage());
+    }
+
+    @ExceptionHandler(OrganizationNotFoundException.class)
+    public ResponseEntity<ApiError> handleOrganizationNotFound(OrganizationNotFoundException exception) {
+        return error(HttpStatus.NOT_FOUND, "ORGANIZATION_NOT_FOUND", exception.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrityViolation() {
+        return error(HttpStatus.CONFLICT, "DATA_INTEGRITY_VIOLATION",
+                "Operation conflicts with existing data or related records");
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleConcurrentModification() {
+        return error(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION",
+                "Record was changed or deleted by another request");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpectedException(Exception exception) {
+        logger.error("Unexpected API error", exception);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "An unexpected error occurred");
+    }
+
+    // Keep Spring MVC errors (including 405 and 415) in the same API contract,
+    // preserving their status and headers such as Allow.
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception exception, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request
+    ) {
+        HttpStatus httpStatus = HttpStatus.resolve(status.value());
+        String code = httpStatus == null ? "HTTP_ERROR" : httpStatus.name();
+        String message = httpStatus == null ? "Request failed" : httpStatus.getReasonPhrase();
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        if (exception instanceof MethodArgumentNotValidException validationException) {
+            code = "VALIDATION_FAILED";
+            message = "Request validation failed";
+            validationException.getBindingResult().getFieldErrors().forEach(fieldError ->
+                    errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage() == null
+                            ? "Invalid value" : fieldError.getDefaultMessage()));
+        } else if (exception instanceof MethodArgumentTypeMismatchException mismatchException) {
+            code = "INVALID_PARAMETER";
+            message = UUID.class.equals(mismatchException.getRequiredType())
+                    ? "Parameter '" + mismatchException.getName() + "' must be a valid UUID"
+                    : "Invalid value for parameter '" + mismatchException.getName() + "'";
+        } else if (exception instanceof HttpMessageNotReadableException) {
+            code = "INVALID_REQUEST_BODY";
+            message = "Request body is missing or contains invalid JSON";
+        }
+
+        ApiError apiError = new ApiError(status.value(), code, message, Instant.now(), errors);
+        return super.handleExceptionInternal(exception, apiError, headers, status, request);
+    }
+
+    private ResponseEntity<ApiError> error(HttpStatus status, String code, String message) {
+        return ResponseEntity.status(status).body(new ApiError(status.value(), code, message, Instant.now()));
+    }
+}

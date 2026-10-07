@@ -1,6 +1,10 @@
-package com.stanislavsharov.dpp.organization;
+package com.stanislavsharov.dpp.organization.application;
 
 
+import com.stanislavsharov.dpp.organization.domain.Organization;
+import com.stanislavsharov.dpp.organization.domain.OrganizationAlreadyExistsException;
+import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
+import com.stanislavsharov.dpp.organization.persistence.OrganizationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
