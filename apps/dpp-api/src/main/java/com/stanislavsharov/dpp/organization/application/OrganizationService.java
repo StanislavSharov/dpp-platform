@@ -28,7 +28,7 @@ public class OrganizationService {
         }
 
         Organization organization = new Organization(name, slug);
-        return organization;
+        return organizationRepository.save(organization);
     }
 
     @Transactional(readOnly = true)
