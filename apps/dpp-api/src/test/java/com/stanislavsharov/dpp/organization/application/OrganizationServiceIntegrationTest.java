@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Testcontainers
-class OrganizationApiIntegrationTest {
+class OrganizationServiceIntegrationTest {
 
     @Container
     @ServiceConnection
