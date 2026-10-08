@@ -1,0 +1,1 @@
+ALTER TABLE organizations ADD COLUMN version BIGINT NOT NULL DEFAULT 0;

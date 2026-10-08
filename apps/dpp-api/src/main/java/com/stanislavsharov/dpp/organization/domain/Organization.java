@@ -58,4 +58,9 @@ public class Organization {
         this.name = name;
         this.slug = slug;
     }
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    public long getVersion(){return version;}
 }

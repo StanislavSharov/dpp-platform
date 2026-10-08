@@ -20,7 +20,7 @@ public class OrganizationService {
     public OrganizationService(OrganizationRepository organizationRepository) {
         this.organizationRepository = organizationRepository;
     }
-
+    @Transactional
     public Organization create (String name, String slug){
 
         if(organizationRepository.existsBySlug(slug)){
@@ -28,9 +28,10 @@ public class OrganizationService {
         }
 
         Organization organization = new Organization(name, slug);
-        return organizationRepository.save(organization);
+        return organization;
     }
 
+    @Transactional(readOnly = true)
     public Organization findById (UUID id){
 
         Optional <Organization> organization = organizationRepository.findById(id);
@@ -41,6 +42,7 @@ public class OrganizationService {
         return  organization.get();
     }
 
+    @Transactional(readOnly = true)
     public List<Organization> findAll() {
         return organizationRepository.findAll();
     }
@@ -55,13 +57,13 @@ public class OrganizationService {
 
         organization.update(name, slug);
         // Flush before mapping the response so updatedAt includes this update.
-        return organizationRepository.saveAndFlush(organization);
+        return organization;
     }
 
     @Transactional
     public void delete(UUID id) {
         Organization organization = findById(id);
         organizationRepository.delete(organization);
-        organizationRepository.flush();
+//        organizationRepository.flush();
     }
 }
