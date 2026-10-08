@@ -25,11 +25,10 @@ class OrganizationServiceTest {
     private OrganizationService service;
 
     @Test
-    void updateChangesAndPersistsExistingOrganization() {
+    void updateChangesAndReturnsExistingOrganization() {
         UUID id = UUID.randomUUID();
         Organization organization = new Organization("Old name", "old-slug");
         when(repository.findById(id)).thenReturn(Optional.of(organization));
-        when(repository.saveAndFlush(organization)).thenReturn(organization);
 
         Organization result = service.update(id, "New name", "new-slug");
 
@@ -37,7 +36,8 @@ class OrganizationServiceTest {
         assertEquals("New name", result.getName());
         assertEquals("new-slug", result.getSlug());
         verify(repository).existsBySlugAndIdNot("new-slug", id);
-        verify(repository).saveAndFlush(organization);
+        verify(repository).findById(id);
+        verifyNoMoreInteractions(repository);
     }
 
     @Test
@@ -46,10 +46,11 @@ class OrganizationServiceTest {
         Organization organization = new Organization("Old name", "same-slug");
         when(repository.findById(id)).thenReturn(Optional.of(organization));
         when(repository.existsBySlugAndIdNot("same-slug", id)).thenReturn(false);
-        when(repository.saveAndFlush(organization)).thenReturn(organization);
 
         assertEquals("New name", service.update(id, "New name", "same-slug").getName());
-        verify(repository, never()).existsBySlug(anyString());
+        verify(repository).findById(id);
+        verify(repository).existsBySlugAndIdNot("same-slug", id);
+        verifyNoMoreInteractions(repository);
     }
 
     @Test
@@ -64,7 +65,9 @@ class OrganizationServiceTest {
 
         assertEquals("Original", organization.getName());
         assertEquals("original", organization.getSlug());
-        verify(repository, never()).saveAndFlush(any());
+        verify(repository).findById(id);
+        verify(repository).existsBySlugAndIdNot("taken", id);
+        verifyNoMoreInteractions(repository);
     }
 
     @Test
@@ -79,7 +82,7 @@ class OrganizationServiceTest {
     }
 
     @Test
-    void deleteRemovesExistingOrganizationAndFlushes() {
+    void deleteRemovesExistingOrganization() {
         UUID id = UUID.randomUUID();
         Organization organization = new Organization("Name", "slug");
         when(repository.findById(id)).thenReturn(Optional.of(organization));
@@ -89,7 +92,7 @@ class OrganizationServiceTest {
         var order = inOrder(repository);
         order.verify(repository).findById(id);
         order.verify(repository).delete(organization);
-        order.verify(repository).flush();
+        verifyNoMoreInteractions(repository);
     }
 
     @Test
