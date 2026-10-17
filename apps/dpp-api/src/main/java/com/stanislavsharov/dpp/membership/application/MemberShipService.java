@@ -49,7 +49,7 @@ public class MemberShipService {
         Optional<Membership> membership = membershipRepository.findById(userId);
 
         if(membership.isEmpty()){
-            throw new OrganizationNotFoundException(userId);
+            throw new MembershipNotFoundException(userId);
         }
         return membership.get();
 
@@ -59,6 +59,17 @@ public class MemberShipService {
     public List<Membership>  findAllByOrganizationId (UUID organozationId){
         return membershipRepository.findAllByOrganization_Id(organozationId);
     }
+
+    @Transactional(readOnly = true)
+    public Membership findByUserAndOrganizationId(
+            UUID userId,
+            UUID organizationId
+    ) {
+        return membershipRepository
+                .findByUser_IdAndOrganization_Id(userId, organizationId)
+                .orElseThrow(() -> new MembershipNotFoundException());
+    }
+
 
 
 
