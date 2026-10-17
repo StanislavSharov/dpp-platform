@@ -63,4 +63,5 @@ public class Organization {
     private long version;
 
     public long getVersion(){return version;}
+
 }

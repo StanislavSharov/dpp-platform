@@ -5,6 +5,7 @@ import java.util.UUID;
 public class MembershipAlreadyExistsException extends RuntimeException {
 
     public MembershipAlreadyExistsException (UUID userId, UUID organizationId){
-        super("Membership alreaady exsist: " + organizationId );
+        super("User " + userId
+                + " is already a member of organization " + organizationId);
     }
 }

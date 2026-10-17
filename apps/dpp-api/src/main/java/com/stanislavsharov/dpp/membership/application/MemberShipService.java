@@ -1,10 +1,7 @@
 package com.stanislavsharov.dpp.membership.application;
 
 
-import com.stanislavsharov.dpp.membership.domain.Membership;
-import com.stanislavsharov.dpp.membership.domain.MembershipAlreadyExistsException;
-import com.stanislavsharov.dpp.membership.domain.MembershipRole;
-import com.stanislavsharov.dpp.membership.domain.UserNotFoundException;
+import com.stanislavsharov.dpp.membership.domain.*;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
 import com.stanislavsharov.dpp.organization.domain.Organization;
 import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
@@ -14,6 +11,8 @@ import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -43,6 +42,22 @@ public class MemberShipService {
 
         return membershipRepository.save(membership);
 
+    }
+
+    @Transactional(readOnly = true)
+    public Membership findById (UUID userId) {
+        Optional<Membership> membership = membershipRepository.findById(userId);
+
+        if(membership.isEmpty()){
+            throw new OrganizationNotFoundException(userId);
+        }
+        return membership.get();
+
+    }
+
+    @Transactional(readOnly = true)
+    public List<Membership>  findAllByOrganizationId (UUID organozationId){
+        return membershipRepository.findAllByOrganization_Id(organozationId);
     }
 
 
