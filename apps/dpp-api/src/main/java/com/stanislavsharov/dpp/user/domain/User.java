@@ -20,7 +20,7 @@ public class User {
     @Column(nullable = false, unique = true, length = 254)
     private String email ;
 
-    @Column(nullable = false, length = 255)
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
     @Column(name = "email_verified_at")
@@ -62,6 +62,7 @@ public class User {
             throw new IllegalArgumentException("passwordHash cannot be blank");
         }
 
+        this.email = normalizedEmail;
         this.passwordHash = passwordHash;
     }
 

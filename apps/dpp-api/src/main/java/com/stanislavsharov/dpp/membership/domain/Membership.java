@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -51,9 +52,9 @@ public class Membership {
             Organization organization,
             MembershipRole role
     ) {
-        this.user = user;
-        this.organization = organization;
-        this.role = role;
+        this.user = Objects.requireNonNull(user, "user cannot be null");
+        this.organization = Objects.requireNonNull(organization, "organization cannot be null");
+        this.role = Objects.requireNonNull(role, "role cannot be null");
     }
 
     public UUID getId() {
