@@ -7,6 +7,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -22,7 +23,6 @@ public class User {
     @Column(nullable = false, length = 255)
     private String passwordHash;
 
-    @CreationTimestamp
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
@@ -49,9 +49,55 @@ public class User {
     protected User() {}
 
     public User (String email, String passwordHash){
-        this.email = email.strip().toLowerCase(Locale.ROOT);
+        Objects.requireNonNull(email,"email cannot be null");
+        Objects.requireNonNull(passwordHash,"passwordHash cannot be null");
+
+        String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
+
+        if (normalizedEmail.isBlank()) {
+            throw new IllegalArgumentException("email cannot be blank");
+        }
+
+        if (passwordHash.isBlank()) {
+            throw new IllegalArgumentException("passwordHash cannot be blank");
+        }
+
         this.passwordHash = passwordHash;
     }
 
-    public long getVersion(){return version;}
+    public UUID getId() {
+        return id;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public long getVersion() {
+        return version;
+    }
 }
