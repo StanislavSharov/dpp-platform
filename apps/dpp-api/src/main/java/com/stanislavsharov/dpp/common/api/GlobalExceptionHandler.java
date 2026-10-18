@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
+import com.stanislavsharov.dpp.membership.domain.MembershipNotFoundException;
+import com.stanislavsharov.dpp.membership.domain.MembershipAlreadyExistsException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -51,6 +54,40 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         logger.error("Unexpected API error", exception);
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "An unexpected error occurred");
     }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ApiError> handleUserNotFound(
+            UserNotFoundException exception
+    ) {
+        return error(
+                HttpStatus.NOT_FOUND,
+                "USER_NOT_FOUND",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(MembershipNotFoundException.class)
+    public ResponseEntity<ApiError> handleMembershipNotFound(
+            MembershipNotFoundException exception
+    ) {
+        return error(
+                HttpStatus.NOT_FOUND,
+                "MEMBERSHIP_NOT_FOUND",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(MembershipAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleMembershipAlreadyExists(
+            MembershipAlreadyExistsException exception
+    ) {
+        return error(
+                HttpStatus.CONFLICT,
+                "MEMBERSHIP_ALREADY_EXISTS",
+                exception.getMessage()
+        );
+    }
+
 
     // Keep Spring MVC errors (including 405 and 415) in the same API contract,
     // preserving their status and headers such as Allow.

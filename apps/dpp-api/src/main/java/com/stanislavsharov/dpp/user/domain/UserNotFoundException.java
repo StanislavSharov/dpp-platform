@@ -1,8 +1,10 @@
-package com.stanislavsharov.dpp.membership.domain;
+
+package com.stanislavsharov.dpp.user.domain;
 
 import java.util.UUID;
 
-public class UserNotFoundException extends RuntimeException{
+public class UserNotFoundException extends RuntimeException {
+
     public UserNotFoundException(UUID userId) {
         super("User not found: " + userId);
     }

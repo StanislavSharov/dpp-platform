@@ -7,6 +7,7 @@ import com.stanislavsharov.dpp.organization.domain.Organization;
 import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
 import com.stanislavsharov.dpp.organization.persistence.OrganizationRepository;
 import com.stanislavsharov.dpp.user.domain.User;
+import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
