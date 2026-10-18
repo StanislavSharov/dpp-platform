@@ -76,4 +76,12 @@ public class Membership {
     public long getVersion() {
         return version;
     }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
 }
