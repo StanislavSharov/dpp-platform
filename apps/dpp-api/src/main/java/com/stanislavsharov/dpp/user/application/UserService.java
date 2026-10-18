@@ -1,6 +1,5 @@
 package com.stanislavsharov.dpp.user.application;
 
-import com.stanislavsharov.dpp.membership.domain.Membership;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
