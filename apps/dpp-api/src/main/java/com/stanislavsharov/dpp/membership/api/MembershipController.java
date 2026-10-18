@@ -13,6 +13,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
 import java.lang.reflect.Member;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -48,6 +49,9 @@ public class MembershipController {
                 .status(HttpStatus.CREATED)
                 .body(response);
     }
-
+    @GetMapping("/organization/{organizationId}")
+    public ResponseEntity<List<MembershipResponse>> findAllByOrganizationId (@PathVariable UUID organizationId) {
+    return ResponseEntity.ok(membershipMapper.toResponseList(memberShipService.findAllByOrganizationId(organizationId)));
+    }
 
 }

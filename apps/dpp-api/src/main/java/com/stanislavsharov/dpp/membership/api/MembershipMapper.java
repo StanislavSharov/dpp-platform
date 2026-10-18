@@ -8,6 +8,8 @@ import com.stanislavsharov.dpp.user.domain.User;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -23,5 +25,16 @@ public class MembershipMapper {
                 membership.getCreatedAt(),
                 membership.getUpdatedAt());
 
+    }
+    public List<MembershipResponse> toResponseList(
+            List<Membership> memberships
+    ) {
+        List<MembershipResponse> responses = new ArrayList<>();
+
+        for (Membership membership : memberships) {
+            responses.add(toResponse(membership));
+        }
+
+        return responses;
     }
 }
