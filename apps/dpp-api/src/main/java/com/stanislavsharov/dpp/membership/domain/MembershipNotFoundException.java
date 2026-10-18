@@ -7,6 +7,6 @@ public class MembershipNotFoundException extends  RuntimeException{
         super("Organization not found: " + id);
     }
     public MembershipNotFoundException (){
-        super("Organizations not found: ");
+        super("Membership  not found: ");
     }
 }

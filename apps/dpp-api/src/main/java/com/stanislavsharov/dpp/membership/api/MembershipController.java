@@ -1,16 +1,21 @@
 package com.stanislavsharov.dpp.membership.api;
 
+import com.stanislavsharov.dpp.membership.api.dto.CreateMembershipRequest;
 import com.stanislavsharov.dpp.membership.api.dto.MembershipResponse;
 import com.stanislavsharov.dpp.membership.application.MemberShipService;
 import com.stanislavsharov.dpp.membership.domain.Membership;
+import com.stanislavsharov.dpp.membership.domain.MembershipRole;
+import com.stanislavsharov.dpp.organization.api.dto.CreateOrganizationRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.*;
 
+import java.lang.reflect.Member;
 import java.util.UUID;
 
-@Controller
+@RestController
 @RequestMapping("/api/memberships")
 public class MembershipController {
     private final MemberShipService memberShipService;
@@ -22,7 +27,27 @@ public class MembershipController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<MembershipResponse> findById(UUID id){
+    public ResponseEntity<MembershipResponse> findById(@PathVariable UUID id){
         return ResponseEntity.ok(membershipMapper.toResponse(memberShipService.findById(id)));
     }
+
+    @PostMapping
+    public ResponseEntity<MembershipResponse> addMember(
+            @Valid @RequestBody CreateMembershipRequest request
+    ) {
+        Membership membership = memberShipService.addMember(
+                request.userId(),
+                request.organizationId(),
+                request.role()
+        );
+
+        MembershipResponse response =
+                membershipMapper.toResponse(membership);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+
 }
