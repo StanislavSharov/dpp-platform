@@ -26,6 +26,10 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
         );
 
+        http.csrf(csrf -> csrf
+                .disable()
+        );
+
         return http.build();
     }
 }
