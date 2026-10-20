@@ -10,15 +10,20 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 @Service
 public class JwtTokenService {
 
     private final JwtEncoder jwtEncoder;
+    private final String issuer;
+    private final String audience;
 
-    public JwtTokenService (JwtEncoder jwtEncoder) {
+    public JwtTokenService (JwtEncoder jwtEncoder, String issuer, String audience) {
         this.jwtEncoder = jwtEncoder;
+        this.audience = audience;
+        this.issuer = issuer;
     }
 
 
@@ -29,16 +34,20 @@ public class JwtTokenService {
         Instant now = Instant.now();
         Instant expiredAt = now.plus(15, ChronoUnit.MINUTES);
         // 2. Create JWT claims
+
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("dpp-platform")
+                .issuer(issuer)
+                .audience(List.of(audience))
                 .subject(userId.toString())
                 .issuedAt(now)
                 .expiresAt(expiredAt)
                 // .claim("scope", "ROLE_USER")
                 .build();
         // 3. Create signing header
+
         JwsHeader jwsHeader = JwsHeader.with(SignatureAlgorithm.RS256).build();
         // 4. Encode JWT
+
         JwtEncoderParameters parameters = JwtEncoderParameters.from(jwsHeader, claims);
 
         // 5. Return token string
