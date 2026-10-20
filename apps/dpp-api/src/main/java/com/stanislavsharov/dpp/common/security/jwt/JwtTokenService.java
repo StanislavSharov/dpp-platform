@@ -1,6 +1,7 @@
 package com.stanislavsharov.dpp.common.security.jwt;
 
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -17,8 +18,8 @@ import java.util.UUID;
 public class JwtTokenService {
 
     private final JwtEncoder jwtEncoder;
-    private final String issuer;
-    private final String audience;
+    @Value("${security.jwt.issuer}") String issuer;
+    @Value("${security.jwt.audience}") String audience;
 
     public JwtTokenService (JwtEncoder jwtEncoder, String issuer, String audience) {
         this.jwtEncoder = jwtEncoder;
