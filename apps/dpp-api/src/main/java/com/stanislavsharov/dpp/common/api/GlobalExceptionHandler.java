@@ -1,5 +1,7 @@
 package com.stanislavsharov.dpp.common.api;
 
+import com.stanislavsharov.dpp.auth.domain.EmailAlreadyRegisteredException;
+import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
 import com.stanislavsharov.dpp.organization.domain.OrganizationAlreadyExistsException;
 import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -53,6 +55,28 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ApiError> handleUnexpectedException(Exception exception) {
         logger.error("Unexpected API error", exception);
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "An unexpected error occurred");
+    }
+
+    @ExceptionHandler(EmailAlreadyRegisteredException.class)
+    public ResponseEntity<ApiError> handleEmailAlreadyRegistered(
+            EmailAlreadyRegisteredException exception
+    ) {
+        return error(
+                HttpStatus.CONFLICT,
+                "EMAIL_ALREADY_REGISTERED",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(InvalidRegistrationException.class)
+    public ResponseEntity<ApiError> handleInvalidRegistration(
+            InvalidRegistrationException exception
+    ) {
+        return error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_REGISTRATION",
+                exception.getMessage()
+        );
     }
 
     @ExceptionHandler(UserNotFoundException.class)
