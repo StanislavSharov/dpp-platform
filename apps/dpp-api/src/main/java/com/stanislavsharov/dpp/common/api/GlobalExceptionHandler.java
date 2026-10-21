@@ -1,6 +1,7 @@
 package com.stanislavsharov.dpp.common.api;
 
 import com.stanislavsharov.dpp.auth.domain.EmailAlreadyRegisteredException;
+import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
 import com.stanislavsharov.dpp.organization.domain.OrganizationAlreadyExistsException;
 import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
@@ -75,6 +76,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return error(
                 HttpStatus.BAD_REQUEST,
                 "INVALID_REGISTRATION",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentials(
+            InvalidCredentialsException exception
+    ) {
+        return error(
+                HttpStatus.UNAUTHORIZED,
+                "INVALID_CREDENTIALS",
                 exception.getMessage()
         );
     }

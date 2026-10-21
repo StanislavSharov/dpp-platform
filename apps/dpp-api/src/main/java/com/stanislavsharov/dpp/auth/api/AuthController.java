@@ -1,6 +1,8 @@
 package com.stanislavsharov.dpp.auth.api;
 
 
+import com.stanislavsharov.dpp.auth.api.dto.AuthResponse;
+import com.stanislavsharov.dpp.auth.api.dto.LoginRequest;
 import com.stanislavsharov.dpp.auth.api.dto.RegisterRequest;
 import com.stanislavsharov.dpp.auth.application.AuthService;
 import com.stanislavsharov.dpp.user.api.UserMapper;
@@ -13,8 +15,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-@Controller
+@RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
@@ -35,6 +38,20 @@ public class AuthController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(userResponse);
 
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request
+    ) {
+        String token = authService.login(
+                request.email(),
+                request.password()
+        );
+
+        return ResponseEntity.ok(
+                new AuthResponse(token, "Bearer", 900)
+        );
     }
 
 }

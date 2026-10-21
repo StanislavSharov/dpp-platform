@@ -21,10 +21,14 @@ public class JwtTokenService {
     @Value("${security.jwt.issuer}") String issuer;
     @Value("${security.jwt.audience}") String audience;
 
-    public JwtTokenService (JwtEncoder jwtEncoder, String issuer, String audience) {
+    public JwtTokenService(
+            JwtEncoder jwtEncoder,
+            @Value("${security.jwt.issuer}") String issuer,
+            @Value("${security.jwt.audience}") String audience
+    ) {
         this.jwtEncoder = jwtEncoder;
-        this.audience = audience;
         this.issuer = issuer;
+        this.audience = audience;
     }
 
 
