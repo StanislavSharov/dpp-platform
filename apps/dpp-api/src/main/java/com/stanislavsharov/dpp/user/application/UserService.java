@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 
 @Service
 public class UserService {
@@ -21,6 +22,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public User findById (UUID id) {
+        requireId(id, "id");
         Optional <User> user = userRepository.findById(id);
 
         if(user.isEmpty()){

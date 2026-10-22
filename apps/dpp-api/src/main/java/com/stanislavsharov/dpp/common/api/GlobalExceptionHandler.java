@@ -30,6 +30,19 @@ import java.util.UUID;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+    @ExceptionHandler(InvalidParameterException.class)
+    public ResponseEntity<ApiError> handleInvalidParameter(InvalidParameterException exception) {
+        return error(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", exception.getMessage());
+    }
+
+    @ExceptionHandler(com.stanislavsharov.dpp.auth.domain.LoginRateLimitException.class)
+    public ResponseEntity<ApiError> handleLoginRateLimit(
+            com.stanislavsharov.dpp.auth.domain.LoginRateLimitException exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.getRetryAfter()))
+                .body(new ApiError(429, "LOGIN_RATE_LIMITED", exception.getMessage(), Instant.now()));
+    }
+
     @ExceptionHandler(OrganizationAlreadyExistsException.class)
     public ResponseEntity<ApiError> handleOrganizationAlreadyExists(OrganizationAlreadyExistsException exception) {
         return error(HttpStatus.CONFLICT, "ORGANIZATION_ALREADY_EXISTS", exception.getMessage());

@@ -5,13 +5,13 @@ import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
+import com.stanislavsharov.dpp.common.validation.PasswordPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.stanislavsharov.dpp.common.security.jwt.JwtTokenService;
 
 
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 @Service
@@ -20,28 +20,31 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     public final JwtTokenService jwtTokenService;
+    private final LoginRateLimiter loginRateLimiter;
+    private final String dummyPasswordHash;
 
-    public  AuthService (UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       JwtTokenService jwtTokenService, LoginRateLimiter loginRateLimiter) {
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.jwtTokenService = jwtTokenService;
+        this.loginRateLimiter = loginRateLimiter;
+        this.dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
 
     }
 
     @Transactional
     public User register (String password, String email) {
+        if (email == null || email.isBlank() || email.length() > 254) {
+            throw new InvalidRegistrationException("A valid email is required");
+        }
+        if (!PasswordPolicy.isStrong(password)) {
+            throw new InvalidRegistrationException(PasswordPolicy.MESSAGE);
+        }
         String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
 
         if(userRepository.existsByEmail(normalizedEmail)) {
             throw new EmailAlreadyRegisteredException();
-        }
-
-        if (password == null || password.isBlank()
-                || password.length() < 9
-                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new InvalidRegistrationException(
-                    "Password must contain at least 9 characters"
-            );
         }
 
         String hashedPassword = passwordEncoder.encode(password);
@@ -55,21 +58,25 @@ public class AuthService {
     @Transactional(readOnly = true)
     public LoginResult login(String email, String rawPassword) {
 
-        if (email == null || email.isBlank() || rawPassword == null) {
+        if (email == null || email.isBlank() || email.length() > 254) {
             throw new InvalidCredentialsException();
         }
 
         String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
+        loginRateLimiter.checkAccount(normalizedEmail);
+        if (!PasswordPolicy.isValidInput(rawPassword)) {
+            throw new InvalidCredentialsException();
+        }
 
         User user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(InvalidCredentialsException::new);
+                .orElse(null);
 
         boolean passwordValid = passwordEncoder.matches(
                 rawPassword,
-                user.getPasswordHash()
+                user == null ? dummyPasswordHash : user.getPasswordHash()
         );
 
-        if (!passwordValid) {
+        if (user == null || !passwordValid) {
             throw new InvalidCredentialsException();
         }
 

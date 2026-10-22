@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 
 @Service
 public class MemberShipService {
@@ -33,6 +34,8 @@ public class MemberShipService {
 
     @Transactional
     public Membership addMember (UUID userId, UUID organizationId, MembershipRole role) {
+        requireId(userId, "userId");
+        requireId(organizationId, "organizationId");
         User user = userRepository.findById(userId).orElseThrow(()-> new UserNotFoundException(userId));
         Organization organization = organizationRepository.findById(organizationId).orElseThrow(()-> new OrganizationNotFoundException(organizationId));
 
@@ -47,6 +50,7 @@ public class MemberShipService {
 
     @Transactional(readOnly = true)
     public Membership findById (UUID userId) {
+        requireId(userId, "userId");
         Optional<Membership> membership = membershipRepository.findById(userId);
 
         if(membership.isEmpty()){
@@ -58,6 +62,7 @@ public class MemberShipService {
 
     @Transactional(readOnly = true)
     public List<Membership>  findAllByOrganizationId (UUID organozationId){
+        requireId(organozationId, "organozationId");
         return membershipRepository.findAllByOrganization_Id(organozationId);
     }
 
@@ -66,6 +71,8 @@ public class MemberShipService {
             UUID userId,
             UUID organizationId
     ) {
+        requireId(userId, "userId");
+        requireId(organizationId, "organizationId");
         return membershipRepository
                 .findByUser_IdAndOrganization_Id(userId, organizationId)
                 .orElseThrow(() -> new MembershipNotFoundException());

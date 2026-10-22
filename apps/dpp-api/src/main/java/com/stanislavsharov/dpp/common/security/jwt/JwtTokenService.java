@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 
 @Service
 public class JwtTokenService {
@@ -37,6 +38,7 @@ public class JwtTokenService {
 
 
     public String generateAccessToken(UUID userId) {
+        requireId(userId, "userId");
 
         // 1. Get current time
 

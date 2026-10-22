@@ -22,7 +22,8 @@ class AuthServiceTest {
     private final UserRepository repository = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final JwtTokenService tokens = mock(JwtTokenService.class);
-    private final AuthService service = new AuthService(repository, encoder, tokens);
+    private final AuthService service = new AuthService(repository, encoder, tokens,
+            new LoginRateLimiter(5, 30, Duration.ofMinutes(15), 100));
 
     @Test
     void loginReturnsTokenMetadataAndAuthenticatedUser() {
@@ -59,5 +60,35 @@ class AuthServiceTest {
         assertThrows(InvalidCredentialsException.class,
                 () -> service.login("user@example.com", "wrong-password"));
         verifyNoInteractions(tokens);
+    }
+
+    @Test
+    void repeatedUnknownAccountAttemptsAreThrottledBeforeDatabaseAndHashing() {
+        when(repository.findByEmail("user@example.com")).thenReturn(Optional.empty());
+        for (int i = 0; i < 5; i++) {
+            assertThrows(InvalidCredentialsException.class,
+                    () -> service.login(" USER@example.com ", "wrong-password"));
+        }
+        assertThrows(com.stanislavsharov.dpp.auth.domain.LoginRateLimitException.class,
+                () -> service.login("user@example.com", "wrong-password"));
+        verify(repository, times(5)).findByEmail("user@example.com");
+        verify(encoder, times(5)).matches(eq("wrong-password"), nullable(String.class));
+        verifyNoInteractions(tokens);
+    }
+
+    @Test
+    void rejectsOversizeLoginPasswordBeforeEncoder() {
+        clearInvocations(encoder);
+        assertThrows(InvalidCredentialsException.class,
+                () -> service.login("user@example.com", "я".repeat(37)));
+        verifyNoInteractions(repository, encoder, tokens);
+    }
+
+    @Test
+    void weakRegistrationFailsBeforeDatabaseOrEncoding() {
+        clearInvocations(encoder);
+        assertThrows(com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException.class,
+                () -> service.register("passwordpassword", "user@example.com"));
+        verifyNoInteractions(repository, encoder, tokens);
     }
 }

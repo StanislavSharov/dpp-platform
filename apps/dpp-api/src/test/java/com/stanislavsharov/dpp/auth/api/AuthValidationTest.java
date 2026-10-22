@@ -1,0 +1,77 @@
+package com.stanislavsharov.dpp.auth.api;
+
+import com.stanislavsharov.dpp.auth.application.AuthService;
+import com.stanislavsharov.dpp.auth.application.LoginRateLimiter;
+import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
+import com.stanislavsharov.dpp.auth.domain.LoginRateLimitException;
+import com.stanislavsharov.dpp.common.api.GlobalExceptionHandler;
+import com.stanislavsharov.dpp.user.api.UserMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import java.time.Duration;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class AuthValidationTest {
+    private final AuthService service = mock(AuthService.class);
+    private final LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setup() {
+        validator.afterPropertiesSet();
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(service, new UserMapper(), Duration.ofMinutes(15)))
+                .setControllerAdvice(new GlobalExceptionHandler()).setValidator(validator)
+                .addMappedInterceptors(new String[]{"/api/auth/login"},
+                        new LoginThrottleInterceptor(new LoginRateLimiter(5, 2, Duration.ofMinutes(15), 100)))
+                .build();
+    }
+
+    @AfterEach
+    void close() { validator.close(); }
+
+    @Test
+    void weakPasswordReturnsFieldValidationError() throws Exception {
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@example.com\",\"password\":\"short\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void ipLimitCountsInvalidBodiesAndIgnoresSpoofedForwardedHeaders() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/auth/login").header("X-Forwarded-For", "192.0.2.99")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.code").value("LOGIN_RATE_LIMITED"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void accountLimitReturns429AndRetryAfter() throws Exception {
+        when(service.login("a@example.com", "oldpass123")).thenThrow(new LoginRateLimitException(123));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@example.com\",\"password\":\"oldpass123\"}"))
+                .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "123"));
+    }
+
+    @Test
+    void existingShortPasswordReachesAuthentication() throws Exception {
+        when(service.login("a@example.com", "oldpass123")).thenThrow(new InvalidCredentialsException());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@example.com\",\"password\":\"oldpass123\"}"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+        verify(service).login("a@example.com", "oldpass123");
+    }
+}

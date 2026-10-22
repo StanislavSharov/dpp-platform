@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 
 @Service
 public class OrganizationService {
@@ -33,6 +34,7 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public Organization findById (UUID id){
+        requireId(id, "id");
 
         Optional <Organization> organization = organizationRepository.findById(id);
 
@@ -49,6 +51,7 @@ public class OrganizationService {
 
     @Transactional
     public Organization update(UUID id, String name, String slug) {
+        requireId(id, "id");
         Organization organization = findById(id);
 
         if (organizationRepository.existsBySlugAndIdNot(slug, id)) {
@@ -62,6 +65,7 @@ public class OrganizationService {
 
     @Transactional
     public void delete(UUID id) {
+        requireId(id, "id");
         Organization organization = findById(id);
         organizationRepository.delete(organization);
 //        organizationRepository.flush();
