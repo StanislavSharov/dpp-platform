@@ -9,6 +9,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -20,15 +21,18 @@ public class JwtTokenService {
     private final JwtEncoder jwtEncoder;
     @Value("${security.jwt.issuer}") String issuer;
     @Value("${security.jwt.audience}") String audience;
+    private final Duration accessTokenTtl;
 
     public JwtTokenService(
             JwtEncoder jwtEncoder,
             @Value("${security.jwt.issuer}") String issuer,
-            @Value("${security.jwt.audience}") String audience
+            @Value("${security.jwt.audience}") String audience,
+            @Value("${security.jwt.access-token-ttl}") Duration accessTokenTtl
     ) {
         this.jwtEncoder = jwtEncoder;
         this.issuer = issuer;
         this.audience = audience;
+        this.accessTokenTtl = accessTokenTtl;
     }
 
 
@@ -37,9 +41,8 @@ public class JwtTokenService {
         // 1. Get current time
 
         Instant now = Instant.now();
-        Instant expiredAt = now.plus(15, ChronoUnit.MINUTES);
+        Instant expiredAt = now.plus(accessTokenTtl);
         // 2. Create JWT claims
-
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .audience(List.of(audience))
