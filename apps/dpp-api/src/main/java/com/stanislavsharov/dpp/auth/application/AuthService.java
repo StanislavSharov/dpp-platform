@@ -53,7 +53,7 @@ public class AuthService {
 
 
     @Transactional(readOnly = true)
-    public String login(String email, String rawPassword) {
+    public LoginResult login(String email, String rawPassword) {
 
         if (email == null || email.isBlank() || rawPassword == null) {
             throw new InvalidCredentialsException();
@@ -73,7 +73,7 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
 
-        return jwtTokenService.generateAccessToken(user.getId());
+        return new LoginResult(jwtTokenService.generateAccessToken(user.getId()), user);
     }
 
 

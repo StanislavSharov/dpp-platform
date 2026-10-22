@@ -5,6 +5,7 @@ import com.stanislavsharov.dpp.auth.api.dto.AuthResponse;
 import com.stanislavsharov.dpp.auth.api.dto.LoginRequest;
 import com.stanislavsharov.dpp.auth.api.dto.RegisterRequest;
 import com.stanislavsharov.dpp.auth.application.AuthService;
+import com.stanislavsharov.dpp.auth.application.LoginResult;
 import com.stanislavsharov.dpp.user.api.UserMapper;
 import com.stanislavsharov.dpp.user.api.dto.UserResponse;
 import com.stanislavsharov.dpp.user.domain.User;
@@ -12,7 +13,6 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,13 +49,15 @@ public class AuthController {
     public ResponseEntity<AuthResponse> login(
             @Valid @RequestBody LoginRequest request
     ) {
-        String token = authService.login(
+        LoginResult result = authService.login(
                 request.email(),
                 request.password()
         );
 
+
         return ResponseEntity.ok(
-                new AuthResponse(token, "Bearer", accessTokenTtl.toSeconds())
+                new AuthResponse(result.accessToken(), "Bearer", accessTokenTtl.toSeconds(),
+                        userMapper.toAuthResponse(result.user()))
         );
     }
 
