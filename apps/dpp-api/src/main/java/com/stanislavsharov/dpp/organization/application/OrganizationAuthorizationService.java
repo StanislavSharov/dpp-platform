@@ -49,7 +49,6 @@ public class OrganizationAuthorizationService {
         Membership membership = membershipOptional.get();
 
         return membership.getRole() == MembershipRole.OWNER ||
-                membership.getRole() == MembershipRole.EDITOR ||
                 membership.getRole() == MembershipRole.ADMIN;
 
     }
@@ -67,7 +66,9 @@ public class OrganizationAuthorizationService {
 
         Membership membership = membershipOptional.get();
 
-        return membership.getRole() == MembershipRole.OWNER;
+        return membership.getRole() == MembershipRole.OWNER ||
+                membership.getRole() == MembershipRole.EDITOR ||
+                membership.getRole() == MembershipRole.ADMIN;;
 
     }
 
