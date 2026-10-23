@@ -13,7 +13,6 @@ public class LoginThrottleInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if ("POST".equals(request.getMethod())) {
-            // Never trust caller-supplied X-Forwarded-For headers.
             limiter.checkIp(request.getRemoteAddr());
         }
         return true;
