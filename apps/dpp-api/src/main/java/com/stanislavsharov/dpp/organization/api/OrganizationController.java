@@ -51,7 +51,6 @@ public class OrganizationController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@orgAuth.canDelete(#id, authentication)")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         organizationService.delete(id);
         return ResponseEntity.noContent().build();

@@ -64,6 +64,7 @@ public class OrganizationService {
     }
 
     @Transactional
+    @PreAuthorize("@orgAuth.canDelete(#id, authentication)")
     public void delete(UUID id) {
         requireId(id, "id");
         Organization organization = findById(id);
