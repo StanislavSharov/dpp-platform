@@ -4,6 +4,15 @@ import com.stanislavsharov.dpp.organization.domain.Organization;
 import com.stanislavsharov.dpp.organization.domain.OrganizationAlreadyExistsException;
 import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
 import com.stanislavsharov.dpp.organization.persistence.OrganizationRepository;
+import com.stanislavsharov.dpp.membership.domain.Membership;
+import com.stanislavsharov.dpp.membership.domain.MembershipRole;
+import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
+import com.stanislavsharov.dpp.user.domain.User;
+import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
+import com.stanislavsharov.dpp.user.persistence.UserRepository;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.mockito.ArgumentCaptor;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,8 +30,55 @@ import static org.mockito.Mockito.*;
 class OrganizationServiceTest {
     @Mock
     private OrganizationRepository repository;
+    @Mock
+    private UserRepository users;
+    @Mock
+    private MembershipRepository memberships;
     @InjectMocks
     private OrganizationService service;
+
+    @Test
+    void createAssignsOwnerToAuthenticatedUser() {
+        UUID userId = UUID.randomUUID();
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(userId.toString(), null, List.of());
+        User owner = new User("owner@example.com", "password-hash");
+        when(users.findById(userId)).thenReturn(Optional.of(owner));
+        when(repository.save(any(Organization.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Organization created = service.create("Company", "company", authentication);
+
+        var captor = ArgumentCaptor.forClass(Membership.class);
+        verify(memberships).save(captor.capture());
+        assertSame(owner, captor.getValue().getUser());
+        assertSame(created, captor.getValue().getOrganization());
+        assertEquals(MembershipRole.OWNER, captor.getValue().getRole());
+        assertEquals("Company", created.getName());
+        assertEquals("company", created.getSlug());
+    }
+
+    @Test
+    void missingOwnerCannotCreateOrganization() {
+        UUID userId = UUID.randomUUID();
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(userId.toString(), null, List.of());
+        when(users.findById(userId)).thenReturn(Optional.empty());
+
+        assertThrows(UserNotFoundException.class, () -> service.create("Company", "company", authentication));
+
+        verify(repository, never()).save(any());
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void duplicateSlugDoesNotCreateMembership() {
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(UUID.randomUUID().toString(), null, List.of());
+        when(repository.existsBySlug("company")).thenReturn(true);
+
+        assertThrows(OrganizationAlreadyExistsException.class,
+                () -> service.create("Company", "company", authentication));
+
+        verify(repository, never()).save(any());
+        verifyNoInteractions(users, memberships);
+    }
 
     @Test
     void updateChangesAndReturnsExistingOrganization() {

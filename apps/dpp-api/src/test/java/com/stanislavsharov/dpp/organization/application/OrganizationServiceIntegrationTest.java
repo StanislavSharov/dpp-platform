@@ -2,6 +2,19 @@ package com.stanislavsharov.dpp.organization.application;
 
 import com.stanislavsharov.dpp.organization.domain.Organization;
 import com.stanislavsharov.dpp.organization.persistence.OrganizationRepository;
+import com.stanislavsharov.dpp.membership.domain.Membership;
+import com.stanislavsharov.dpp.membership.domain.MembershipRole;
+import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
+import com.stanislavsharov.dpp.user.domain.User;
+import com.stanislavsharov.dpp.user.persistence.UserRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.dao.DataIntegrityViolationException;
+import java.util.List;
+import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +50,15 @@ class OrganizationServiceIntegrationTest {
     private OrganizationRepository repository;
 
     @Autowired
+    private UserRepository users;
+
+    @MockitoSpyBean
+    private MembershipRepository memberships;
+
+    private User owner;
+    private Authentication authentication;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     private TransactionTemplate transactionTemplate;
@@ -46,13 +68,40 @@ class OrganizationServiceIntegrationTest {
         transactionTemplate =
                 new TransactionTemplate(transactionManager);
 
+        memberships.deleteAll();
         repository.deleteAll();
+        users.deleteAll();
+        owner = users.saveAndFlush(new User("owner@example.com", "password-hash"));
+        authentication = UsernamePasswordAuthenticationToken.authenticated(owner.getId().toString(), null, List.of());
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+    }
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void membershipFailureRollsBackOrganizationInsert() {
+        doAnswer(invocation -> {
+            // Force the organization INSERT to reach PostgreSQL before the membership fails.
+            repository.flush();
+            assertTrue(repository.existsBySlug("rollback"));
+            throw new DataIntegrityViolationException("Simulated membership insert failure");
+        }).when(memberships).save(any(Membership.class));
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> service.create("Rollback", "rollback", authentication));
+
+        assertFalse(repository.existsBySlug("rollback"));
+        assertEquals(0, memberships.count());
+        assertTrue(users.existsById(owner.getId()));
     }
     @Test
     void createPersistsOrganization() {
 
         Organization created =
-                service.create("Samsung", "samsung");
+                service.create("Samsung", "samsung", authentication);
 
         assertNotNull(created.getId());
 
@@ -63,12 +112,16 @@ class OrganizationServiceIntegrationTest {
         assertEquals("Samsung", fromDatabase.getName());
         assertEquals("samsung", fromDatabase.getSlug());
         assertEquals(0L, fromDatabase.getVersion());
+        Membership membership = memberships.findByUser_IdAndOrganization_Id(owner.getId(), created.getId()).orElseThrow();
+        assertEquals(MembershipRole.OWNER, membership.getRole());
+        assertEquals(1, memberships.count());
+        assertEquals(created.getId(), service.findById(created.getId()).getId());
     }
     @Test
     void updateIsPersistedByTransactionalDirtyChecking() {
 
         Organization created =
-                service.create("Samsung", "samsung");
+                service.create("Samsung", "samsung", authentication);
 
         UUID id = created.getId();
 
@@ -102,7 +155,7 @@ class OrganizationServiceIntegrationTest {
     void staleUpdateCausesOptimisticLockingFailure() {
 
         Organization created =
-                service.create("Samsung", "samsung");
+                service.create("Samsung", "samsung", authentication);
 
         UUID id = created.getId();
 

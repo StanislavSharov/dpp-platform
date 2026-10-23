@@ -20,7 +20,7 @@ class IdentifierValidationTest {
         var organizations = mock(OrganizationRepository.class);
         var memberships = mock(MembershipRepository.class);
         var userService = new UserService(users);
-        var organizationService = new OrganizationService(organizations);
+        var organizationService = new OrganizationService(organizations, users, memberships);
         var membershipService = new MemberShipService(memberships, users, organizations);
         UUID valid = UUID.randomUUID();
         for (UUID invalid : new UUID[]{null, new UUID(0, 0)}) {

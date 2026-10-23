@@ -153,6 +153,11 @@ class OrganizationAuthorizationServiceTest {
     @Import({OrganizationService.class, OrganizationAuthorizationService.class})
     static class Config {
         @Bean
+        com.stanislavsharov.dpp.user.persistence.UserRepository users() {
+            return mock(com.stanislavsharov.dpp.user.persistence.UserRepository.class);
+        }
+
+        @Bean
         MembershipRepository memberships() { return mock(MembershipRepository.class); }
 
         @Bean

@@ -185,10 +185,12 @@ class OrganizationControllerTest {
     @Test
     void createAndFindByIdUseMapper() throws Exception {
         Organization organization = organization(ID, "Updated", "updated");
-        when(service.create("Updated", "updated")).thenReturn(organization);
+        var authentication = org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+                .authenticated(UUID.randomUUID().toString(), null, List.of());
+        when(service.create("Updated", "updated", authentication)).thenReturn(organization);
         when(service.findById(ID)).thenReturn(organization);
 
-        mvc.perform(post("/api/organizations").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mvc.perform(post("/api/organizations").principal(authentication).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(ID.toString()))
                 .andExpect(jsonPath("$.name").value("Updated"))

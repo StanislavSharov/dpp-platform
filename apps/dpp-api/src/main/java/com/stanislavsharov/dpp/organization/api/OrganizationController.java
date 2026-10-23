@@ -8,7 +8,7 @@ import com.stanislavsharov.dpp.organization.domain.Organization;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,8 +26,9 @@ public class OrganizationController {
     }
 
     @PostMapping
-    public ResponseEntity<OrganizationResponse> create(@Valid @RequestBody CreateOrganizationRequest request) {
-        Organization organization = organizationService.create(request.name(), request.slug());
+    public ResponseEntity<OrganizationResponse> create(@Valid @RequestBody CreateOrganizationRequest request,
+                                                       Authentication authentication) {
+        Organization organization = organizationService.create(request.name(), request.slug(), authentication);
         return ResponseEntity.status(HttpStatus.CREATED).body(organizationMapper.toResponse(organization));
     }
 
