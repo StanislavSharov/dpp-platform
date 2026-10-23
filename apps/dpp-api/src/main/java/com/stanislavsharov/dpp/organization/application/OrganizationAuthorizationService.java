@@ -35,4 +35,41 @@ public class OrganizationAuthorizationService {
     return membership.getRole() == MembershipRole.OWNER;
 
 }
+
+    public boolean canUpdate (UUID organizationId, Authentication authentication) {
+
+        UUID userId = UUID.fromString(authentication.getName());
+
+        Optional<Membership> membershipOptional = membershipRepository.findByUser_IdAndOrganization_Id(userId, organizationId);
+
+        if(membershipOptional.isEmpty()){
+            throw new RuntimeException("There is no one user in this organization");
+        }
+
+        Membership membership = membershipOptional.get();
+
+        return membership.getRole() == MembershipRole.OWNER ||
+                membership.getRole() == MembershipRole.EDITOR ||
+                membership.getRole() == MembershipRole.ADMIN;
+
+    }
+
+
+    public boolean canFindById(UUID organizationId, Authentication authentication) {
+
+        UUID userId = UUID.fromString(authentication.getName());
+
+        Optional<Membership> membershipOptional = membershipRepository.findByUser_IdAndOrganization_Id(userId, organizationId);
+
+        if(membershipOptional.isEmpty()){
+            throw new RuntimeException("There is no one user in this organization");
+        }
+
+        Membership membership = membershipOptional.get();
+
+        return membership.getRole() == MembershipRole.OWNER;
+
+    }
+
+
 }

@@ -34,6 +34,7 @@ public class OrganizationService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("@orgAuth.canFindById(#id, authentication)")
     public Organization findById (UUID id){
         requireId(id, "id");
 
@@ -51,6 +52,7 @@ public class OrganizationService {
     }
 
     @Transactional
+    @PreAuthorize("@orgAuth.canUpdate(#id, authentication)")
     public Organization update(UUID id, String name, String slug) {
         requireId(id, "id");
         Organization organization = findById(id);
