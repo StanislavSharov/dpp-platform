@@ -8,6 +8,7 @@ import com.stanislavsharov.dpp.organization.domain.Organization;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -50,6 +51,7 @@ public class OrganizationController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@orgAuth.canDelete(#id, authentication)")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         organizationService.delete(id);
         return ResponseEntity.noContent().build();

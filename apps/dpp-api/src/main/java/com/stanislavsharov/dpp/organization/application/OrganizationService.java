@@ -5,6 +5,7 @@ import com.stanislavsharov.dpp.organization.domain.Organization;
 import com.stanislavsharov.dpp.organization.domain.OrganizationAlreadyExistsException;
 import com.stanislavsharov.dpp.organization.domain.OrganizationNotFoundException;
 import com.stanislavsharov.dpp.organization.persistence.OrganizationRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,7 +60,6 @@ public class OrganizationService {
         }
 
         organization.update(name, slug);
-        // Flush before mapping the response so updatedAt includes this update.
         return organization;
     }
 
