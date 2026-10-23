@@ -27,7 +27,7 @@ public class OrganizationAuthorizationService {
     Optional<Membership> membershipOptional = membershipRepository.findByUser_IdAndOrganization_Id(userId, organizationId);
 
     if(membershipOptional.isEmpty()){
-        throw new RuntimeException("There is no one user in this organization");
+        return false;
     }
 
     Membership membership = membershipOptional.get();
@@ -43,7 +43,7 @@ public class OrganizationAuthorizationService {
         Optional<Membership> membershipOptional = membershipRepository.findByUser_IdAndOrganization_Id(userId, organizationId);
 
         if(membershipOptional.isEmpty()){
-            throw new RuntimeException("There is no one user in this organization");
+            return false;
         }
 
         Membership membership = membershipOptional.get();
@@ -61,14 +61,15 @@ public class OrganizationAuthorizationService {
         Optional<Membership> membershipOptional = membershipRepository.findByUser_IdAndOrganization_Id(userId, organizationId);
 
         if(membershipOptional.isEmpty()){
-            throw new RuntimeException("There is no one user in this organization");
+            return false;
         }
 
         Membership membership = membershipOptional.get();
 
         return membership.getRole() == MembershipRole.OWNER ||
                 membership.getRole() == MembershipRole.EDITOR ||
-                membership.getRole() == MembershipRole.ADMIN;;
+                membership.getRole() == MembershipRole.ADMIN ||
+                membership.getRole() == MembershipRole.VIEWER;
 
     }
 
