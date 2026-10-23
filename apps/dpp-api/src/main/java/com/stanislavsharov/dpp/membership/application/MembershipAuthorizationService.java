@@ -1,0 +1,57 @@
+package com.stanislavsharov.dpp.membership.application;
+
+
+import com.stanislavsharov.dpp.membership.domain.Membership;
+import com.stanislavsharov.dpp.membership.domain.MembershipRole;
+import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+
+import java.net.PortUnreachableException;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service("memAuth")
+public class MembershipAuthorizationService {
+    private final MembershipRepository membershipRepository;
+
+    public MembershipAuthorizationService (MembershipRepository membershipRepository) {
+        this.membershipRepository = membershipRepository;
+
+    }
+
+    public boolean canAddMember(Authentication authentication, UUID organizationId, MembershipRole targetRole) {
+
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken
+                || authentication.getName() == null || organizationId == null || targetRole == null) {
+            return false;
+        }
+
+        UUID userId;
+        try {
+            userId = UUID.fromString(authentication.getName());
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+        Optional<Membership> membershipOptional = membershipRepository.findByUser_IdAndOrganization_Id(userId, organizationId);
+
+        if(membershipOptional.isEmpty()){
+            return false;
+        }
+
+        Membership membership = membershipOptional.get();
+
+        if (membership.getRole() == MembershipRole.OWNER) {
+            return targetRole == MembershipRole.ADMIN
+                    || targetRole == MembershipRole.EDITOR
+                    || targetRole == MembershipRole.VIEWER;
+        }
+        if (membership.getRole() == MembershipRole.ADMIN) {
+            return targetRole == MembershipRole.EDITOR || targetRole == MembershipRole.VIEWER;
+        }
+        return false;
+    }
+
+}

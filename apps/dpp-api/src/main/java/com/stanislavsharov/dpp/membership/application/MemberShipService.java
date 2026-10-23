@@ -9,6 +9,7 @@ import com.stanislavsharov.dpp.organization.persistence.OrganizationRepository;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ public class MemberShipService {
     }
 
     @Transactional
+    @PreAuthorize("@memAuth.canAddMember(userId, authentication)")
     public Membership addMember (UUID userId, UUID organizationId, MembershipRole role) {
         requireId(userId, "userId");
         requireId(organizationId, "organizationId");
