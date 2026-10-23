@@ -34,7 +34,7 @@ public class MemberShipService {
     }
 
     @Transactional
-    @PreAuthorize("@memAuth.canAddMember(userId, authentication)")
+    @PreAuthorize("@memAuth.canAddMember(authentication, #organizationId, #role)")
     public Membership addMember (UUID userId, UUID organizationId, MembershipRole role) {
         requireId(userId, "userId");
         requireId(organizationId, "organizationId");
