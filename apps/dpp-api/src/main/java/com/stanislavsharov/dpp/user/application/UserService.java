@@ -3,6 +3,7 @@ package com.stanislavsharov.dpp.user.application;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("@userAuth.canReadUser(#userId, authentication)")
     public User findById (UUID id) {
         requireId(id, "id");
         Optional <User> user = userRepository.findById(id);
