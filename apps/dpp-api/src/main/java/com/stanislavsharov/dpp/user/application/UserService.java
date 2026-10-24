@@ -22,7 +22,7 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("@userAuth.canReadUser(#userId, authentication)")
+    @PreAuthorize("@userAuth.canReadUser(#id, authentication)")
     public User findById (UUID id) {
         requireId(id, "id");
         Optional <User> user = userRepository.findById(id);
