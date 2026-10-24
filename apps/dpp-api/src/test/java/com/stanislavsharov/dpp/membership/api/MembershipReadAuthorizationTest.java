@@ -71,14 +71,15 @@ class MembershipReadAuthorizationTest {
         User actor = new User("actor@example.com", "password-hash");
         ReflectionTestUtils.setField(actor, "id", ACTOR_ID);
         Membership actorMembership = new Membership(actor, target.getOrganization(), role);
-        when(repository.existsByUser_IdAndOrganization_Id(any(UUID.class), any(UUID.class)))
+        when(repository.findByUser_IdAndOrganization_Id(any(UUID.class), any(UUID.class)))
                 .thenAnswer(invocation -> actorMembership.getUser().getId().equals(invocation.getArgument(0))
-                        && actorMembership.getOrganization().getId().equals(invocation.getArgument(1)));
+                        && actorMembership.getOrganization().getId().equals(invocation.getArgument(1))
+                        ? Optional.of(actorMembership) : Optional.empty());
     }
 
     @ParameterizedTest
-    @EnumSource(MembershipRole.class)
-    void eachRoleCanReadAnotherMembersRecordInOwnOrganization(MembershipRole role) throws Exception {
+    @EnumSource(value = MembershipRole.class, names = {"OWNER", "ADMIN"})
+    void ownerAndAdminCanReadAnotherMembersRecord(MembershipRole role) throws Exception {
         grantMembership(role);
         when(repository.findById(MEMBERSHIP_ID)).thenReturn(Optional.of(target));
 
@@ -87,12 +88,12 @@ class MembershipReadAuthorizationTest {
                 .andExpect(jsonPath("$.id").value(MEMBERSHIP_ID.toString()))
                 .andExpect(jsonPath("$.organizationId").value(ORGANIZATION_ID.toString()));
 
-        verify(repository).existsByUser_IdAndOrganization_Id(ACTOR_ID, ORGANIZATION_ID);
+        verify(repository).findByUser_IdAndOrganization_Id(ACTOR_ID, ORGANIZATION_ID);
     }
 
     @ParameterizedTest
-    @EnumSource(MembershipRole.class)
-    void eachRoleCanListOwnOrganizationsMembers(MembershipRole role) throws Exception {
+    @EnumSource(value = MembershipRole.class, names = {"OWNER", "ADMIN"})
+    void ownerAndAdminCanListOrganizationsMembers(MembershipRole role) throws Exception {
         grantMembership(role);
         when(repository.findAllByOrganization_Id(ORGANIZATION_ID)).thenReturn(List.of(target));
 
@@ -100,7 +101,35 @@ class MembershipReadAuthorizationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(MEMBERSHIP_ID.toString()));
 
-        verify(repository).existsByUser_IdAndOrganization_Id(ACTOR_ID, ORGANIZATION_ID);
+        verify(repository).findByUser_IdAndOrganization_Id(ACTOR_ID, ORGANIZATION_ID);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = MembershipRole.class, names = {"EDITOR", "VIEWER"})
+    void editorAndViewerCannotReadMembership(MembershipRole role) throws Exception {
+        grantMembership(role);
+        when(repository.findById(MEMBERSHIP_ID)).thenReturn(Optional.of(target));
+
+        mvc.perform(get("/api/memberships/{id}", MEMBERSHIP_ID))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
+                .andExpect(jsonPath("$.userId").doesNotExist());
+
+        verify(repository).findById(MEMBERSHIP_ID);
+        verify(repository).findByUser_IdAndOrganization_Id(ACTOR_ID, ORGANIZATION_ID);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = MembershipRole.class, names = {"EDITOR", "VIEWER"})
+    void editorAndViewerCannotListMembers(MembershipRole role) throws Exception {
+        grantMembership(role);
+
+        mvc.perform(get("/api/memberships/organization/{id}", ORGANIZATION_ID))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        verify(repository, never()).findAllByOrganization_Id(any());
+        verify(repository).findByUser_IdAndOrganization_Id(ACTOR_ID, ORGANIZATION_ID);
     }
 
     @Test
@@ -119,9 +148,10 @@ class MembershipReadAuthorizationTest {
         verify(repository, never()).findAllByOrganization_Id(any());
     }
 
-    @Test
-    void ownerOfOneOrganizationCannotReadAnotherOrganizationsMembers() throws Exception {
-        grantMembership(MembershipRole.OWNER);
+    @ParameterizedTest
+    @EnumSource(value = MembershipRole.class, names = {"OWNER", "ADMIN"})
+    void privilegedMemberCannotReadAnotherOrganizationsMembers(MembershipRole role) throws Exception {
+        grantMembership(role);
         UUID foreignOrganizationId = UUID.randomUUID();
         Organization foreignOrganization = new Organization("Foreign", "foreign");
         ReflectionTestUtils.setField(foreignOrganization, "id", foreignOrganizationId);
@@ -132,7 +162,7 @@ class MembershipReadAuthorizationTest {
         mvc.perform(get("/api/memberships/{id}", foreignMembershipId)).andExpect(status().isForbidden());
         mvc.perform(get("/api/memberships/organization/{id}", foreignOrganizationId)).andExpect(status().isForbidden());
 
-        verify(repository, times(2)).existsByUser_IdAndOrganization_Id(ACTOR_ID, foreignOrganizationId);
+        verify(repository, times(2)).findByUser_IdAndOrganization_Id(ACTOR_ID, foreignOrganizationId);
         verify(repository, never()).findAllByOrganization_Id(any());
     }
 
@@ -140,7 +170,7 @@ class MembershipReadAuthorizationTest {
     void missingMembershipDoesNotRevealWhetherRecordExists() throws Exception {
         mvc.perform(get("/api/memberships/{id}", MEMBERSHIP_ID))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
-        verify(repository, never()).existsByUser_IdAndOrganization_Id(any(), any());
+        verify(repository, never()).findByUser_IdAndOrganization_Id(any(), any());
     }
 
     @Test

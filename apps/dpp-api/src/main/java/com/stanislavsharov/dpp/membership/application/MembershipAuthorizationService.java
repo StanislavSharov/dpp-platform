@@ -57,7 +57,7 @@ public class MembershipAuthorizationService {
     public boolean canReadOrganization(Authentication authentication, UUID organizationId) {
         return authenticatedUserId(authentication)
                 .filter(userId -> organizationId != null)
-                .map(userId -> membershipRepository.existsByUser_IdAndOrganization_Id(userId, organizationId))
+                .map(userId -> hasReadPermission(userId, organizationId))
                 .orElse(false);
     }
 
@@ -67,7 +67,7 @@ public class MembershipAuthorizationService {
             return false;
         }
         return membershipRepository.findById(membershipId)
-                .map(membership -> membershipRepository.existsByUser_IdAndOrganization_Id(
+                .map(membership -> hasReadPermission(
                         userId.get(), membership.getOrganization().getId()))
                 .orElse(false);
     }
@@ -83,6 +83,13 @@ public class MembershipAuthorizationService {
         } catch (IllegalArgumentException exception) {
             return Optional.empty();
         }
+    }
+
+    private boolean hasReadPermission(UUID userId, UUID organizationId) {
+        return membershipRepository.findByUser_IdAndOrganization_Id(userId, organizationId)
+                .map(membership -> membership.getRole() == MembershipRole.OWNER
+                        || membership.getRole() == MembershipRole.ADMIN)
+                .orElse(false);
     }
 
 }
