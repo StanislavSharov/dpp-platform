@@ -82,6 +82,46 @@ class OrganizationServiceIntegrationTest {
     }
 
     @Test
+    void userWithTwoMembershipsSeesOnlyThoseOrganizations() {
+        List<Organization> organizations = createListingFixture();
+
+        assertEquals(java.util.Set.of(organizations.get(0).getId(), organizations.get(1).getId()),
+                service.findAll().stream().map(Organization::getId).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(2, service.findAll().size());
+    }
+
+    @Test
+    void anotherUserDoesNotSeeFirstUsersOrganizations() {
+        List<Organization> organizations = createListingFixture();
+        User other = users.findByEmail("other@example.com").orElseThrow();
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(other.getId().toString(), null, List.of()));
+
+        assertEquals(List.of(organizations.get(2).getId()), service.findAll().stream().map(Organization::getId).toList());
+    }
+
+    @Test
+    void userWithoutMembershipGetsEmptyList() {
+        createListingFixture();
+        User outsider = users.saveAndFlush(new User("outsider@example.com", "password-hash"));
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(outsider.getId().toString(), null, List.of()));
+
+        assertTrue(service.findAll().isEmpty());
+    }
+
+    private List<Organization> createListingFixture() {
+        Organization first = repository.saveAndFlush(new Organization("First", "first"));
+        Organization second = repository.saveAndFlush(new Organization("Second", "second"));
+        Organization foreign = repository.saveAndFlush(new Organization("Foreign", "foreign"));
+        User other = users.saveAndFlush(new User("other@example.com", "password-hash"));
+        memberships.saveAndFlush(new Membership(owner, first, MembershipRole.EDITOR));
+        memberships.saveAndFlush(new Membership(owner, second, MembershipRole.VIEWER));
+        memberships.saveAndFlush(new Membership(other, foreign, MembershipRole.OWNER));
+        return List.of(first, second, foreign);
+    }
+
+    @Test
     void membershipFailureRollsBackOrganizationInsert() {
         doAnswer(invocation -> {
             // Force the organization INSERT to reach PostgreSQL before the membership fails.

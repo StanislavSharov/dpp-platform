@@ -13,6 +13,7 @@ import java.util.UUID;
 @Service("orgAuth")
 public class OrganizationAuthorizationService {
     private final MembershipRepository membershipRepository;
+   // private final Authentication authentication;
 
     public  OrganizationAuthorizationService (MembershipRepository membershipRepository) {
         this.membershipRepository = membershipRepository;

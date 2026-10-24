@@ -15,6 +15,7 @@ import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,7 +76,19 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public List<Organization> findAll() {
-        return organizationRepository.findAll();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken || authentication.getName() == null) {
+            throw new InvalidCredentialsException();
+        }
+        UUID userId;
+        try {
+            userId = UUID.fromString(authentication.getName());
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidCredentialsException();
+        }
+        requireId(userId, "userId");
+        return organizationRepository.findAllByMemberUserId(userId);
     }
 
     @Transactional

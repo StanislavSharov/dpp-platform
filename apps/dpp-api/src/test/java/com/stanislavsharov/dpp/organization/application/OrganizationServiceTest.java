@@ -38,6 +38,43 @@ class OrganizationServiceTest {
     private OrganizationService service;
 
     @Test
+    void findAllUsesAuthenticatedUserIdAndNeverLoadsAllOrganizations() {
+        UUID userId = UUID.randomUUID();
+        var context = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId.toString(), null, List.of()));
+        List<Organization> expected = List.of(new Organization("Mine", "mine"));
+        when(repository.findAllByMemberUserId(userId)).thenReturn(expected);
+        try {
+            assertEquals(expected, service.findAll());
+            verify(repository).findAllByMemberUserId(userId);
+            verifyNoMoreInteractions(repository);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void findAllRejectsUnverifiedOrInvalidAuthenticationBeforeQuerying() {
+        var anonymous = new org.springframework.security.authentication.AnonymousAuthenticationToken(
+                "key", UUID.randomUUID().toString(),
+                org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+        var authentications = new org.springframework.security.core.Authentication[]{
+                null, anonymous,
+                UsernamePasswordAuthenticationToken.unauthenticated(UUID.randomUUID().toString(), null),
+                UsernamePasswordAuthenticationToken.authenticated("invalid-uuid", null, List.of())
+        };
+        try {
+            for (var authentication : authentications) {
+                org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(authentication);
+                assertThrows(com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException.class, service::findAll);
+            }
+            verifyNoInteractions(repository);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     void createAssignsOwnerToAuthenticatedUser() {
         UUID userId = UUID.randomUUID();
         var authentication = UsernamePasswordAuthenticationToken.authenticated(userId.toString(), null, List.of());
