@@ -30,6 +30,11 @@ import java.util.UUID;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied() {
+        return error(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You do not have permission to perform this action");
+    }
+
     @ExceptionHandler(InvalidParameterException.class)
     public ResponseEntity<ApiError> handleInvalidParameter(InvalidParameterException exception) {
         return error(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", exception.getMessage());

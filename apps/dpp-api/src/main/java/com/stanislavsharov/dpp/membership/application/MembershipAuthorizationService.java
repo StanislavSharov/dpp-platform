@@ -54,4 +54,35 @@ public class MembershipAuthorizationService {
         return false;
     }
 
+    public boolean canReadOrganization(Authentication authentication, UUID organizationId) {
+        return authenticatedUserId(authentication)
+                .filter(userId -> organizationId != null)
+                .map(userId -> membershipRepository.existsByUser_IdAndOrganization_Id(userId, organizationId))
+                .orElse(false);
+    }
+
+    public boolean canReadMembership(Authentication authentication, UUID membershipId) {
+        Optional<UUID> userId = authenticatedUserId(authentication);
+        if (userId.isEmpty() || membershipId == null) {
+            return false;
+        }
+        return membershipRepository.findById(membershipId)
+                .map(membership -> membershipRepository.existsByUser_IdAndOrganization_Id(
+                        userId.get(), membership.getOrganization().getId()))
+                .orElse(false);
+    }
+
+    private Optional<UUID> authenticatedUserId(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken
+                || authentication.getName() == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(UUID.fromString(authentication.getName()));
+        } catch (IllegalArgumentException exception) {
+            return Optional.empty();
+        }
+    }
+
 }

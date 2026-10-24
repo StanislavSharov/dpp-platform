@@ -51,21 +51,23 @@ public class MemberShipService {
     }
 
     @Transactional(readOnly = true)
-    public Membership findById (UUID userId) {
-        requireId(userId, "userId");
-        Optional<Membership> membership = membershipRepository.findById(userId);
+    @PreAuthorize("@memAuth.canReadMembership(authentication, #membershipId)")
+    public Membership findById (UUID membershipId) {
+        requireId(membershipId, "membershipId");
+        Optional<Membership> membership = membershipRepository.findById(membershipId);
 
         if(membership.isEmpty()){
-            throw new MembershipNotFoundException(userId);
+            throw new MembershipNotFoundException(membershipId);
         }
         return membership.get();
 
     }
 
     @Transactional(readOnly = true)
-    public List<Membership>  findAllByOrganizationId (UUID organozationId){
-        requireId(organozationId, "organozationId");
-        return membershipRepository.findAllByOrganization_Id(organozationId);
+    @PreAuthorize("@memAuth.canReadOrganization(authentication, #organizationId)")
+    public List<Membership> findAllByOrganizationId (UUID organizationId){
+        requireId(organizationId, "organizationId");
+        return membershipRepository.findAllByOrganization_Id(organizationId);
     }
 
     @Transactional(readOnly = true)
