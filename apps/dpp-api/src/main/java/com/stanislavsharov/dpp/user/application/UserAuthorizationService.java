@@ -15,10 +15,6 @@ public class UserAuthorizationService {
 
         UUID id = UUID.fromString(authentication.getName());
 
-        if (userId != id) {
-            return false;
-        }
-
-        return true;
+        return id.equals(userId);
     }
 }
