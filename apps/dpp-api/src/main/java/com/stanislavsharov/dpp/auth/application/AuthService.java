@@ -87,6 +87,9 @@ public class AuthService {
         if (user == null || !passwordValid) {
             throw new InvalidCredentialsException();
         }
+        if (user.getEmailVerifiedAt() == null) {
+            throw new RuntimeException("User is not verefied");
+        }
 
         return new LoginResult(jwtTokenService.generateAccessToken(user.getId()), user);
     }
