@@ -22,14 +22,17 @@ public class AuthService {
     public final JwtTokenService jwtTokenService;
     private final LoginRateLimiter loginRateLimiter;
     private final String dummyPasswordHash;
+    private final EmailVerificationService emailVerificationService;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       JwtTokenService jwtTokenService, LoginRateLimiter loginRateLimiter) {
+                       JwtTokenService jwtTokenService, LoginRateLimiter loginRateLimiter,
+                       EmailVerificationService emailVerificationService) {
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.jwtTokenService = jwtTokenService;
         this.loginRateLimiter = loginRateLimiter;
         this.dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
+        this.emailVerificationService = emailVerificationService;
 
     }
 
@@ -47,11 +50,16 @@ public class AuthService {
             throw new EmailAlreadyRegisteredException();
         }
 
+
         String hashedPassword = passwordEncoder.encode(password);
+
+
 
         User user = new User(normalizedEmail, hashedPassword);
 
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+        emailVerificationService.issueToken(savedUser);
+        return savedUser;
     }
 
 

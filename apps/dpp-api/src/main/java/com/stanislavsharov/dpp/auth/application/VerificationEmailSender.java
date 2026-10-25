@@ -4,6 +4,6 @@ public interface VerificationEmailSender {
 
     void sendVerificationEmail(
             String recipientEmail,
-            String verificationUrl
+            String rawToken
     );
 }

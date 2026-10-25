@@ -64,7 +64,7 @@ public class SmtpVerificationEmailSender
 
                 %s
 
-                This verification link expires in 24 hours.
+                This verification link expires in 2 hours.
 
                 If you did not create this account,
                 please ignore this message.
