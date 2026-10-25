@@ -1,8 +1,10 @@
 package com.stanislavsharov.dpp.auth.application;
 
 import com.stanislavsharov.dpp.auth.domain.EmailVerificationToken;
+import com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException;
 import com.stanislavsharov.dpp.auth.persistence.EmailVerificationTokenRepository;
 import com.stanislavsharov.dpp.user.domain.User;
+import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -16,13 +18,16 @@ public class EmailVerificationService {
     private final VerificationTokenGenerator tokenGenerator;
     private final EmailVerificationTokenRepository tokenRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserRepository userRepository;
 
     public EmailVerificationService(VerificationTokenGenerator tokenGenerator,
                                     EmailVerificationTokenRepository tokenRepository,
-                                    ApplicationEventPublisher eventPublisher) {
+                                    ApplicationEventPublisher eventPublisher,
+                                    UserRepository userRepository) {
         this.tokenGenerator = tokenGenerator;
         this.tokenRepository = tokenRepository;
         this.eventPublisher = eventPublisher;
+        this.userRepository = userRepository;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -33,6 +38,35 @@ public class EmailVerificationService {
 
         tokenRepository.save(new EmailVerificationToken(user.getId(), tokenHash, expiresAt));
         eventPublisher.publishEvent(new VerificationEmailRequested(user.getEmail(), rawToken));
+    }
+
+    public void verifyEmail (String rawToken) {
+
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new InvalidVerificationTokenException();
+        }
+
+        String hashedToken = tokenGenerator.hashToken(rawToken);
+
+        EmailVerificationToken token = tokenRepository
+                .findByTokenHash(hashedToken)
+                .orElseThrow(InvalidVerificationTokenException::new);
+
+        User user = userRepository.findByIdForUpdate(token.getId())
+                .orElseThrow(InvalidVerificationTokenException::new);
+
+
+        Instant now = Instant.now();
+
+        if (token.getUsedAt() != null
+                || !now.isBefore(token.getExpiresAt())
+                || user.getEmailVerifiedAt() != null) {
+            throw new InvalidVerificationTokenException();
+        }
+
+        user.verifyEmail(now);
+        token.markUsed(now);
+
     }
 
 }

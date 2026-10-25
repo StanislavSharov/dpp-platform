@@ -4,7 +4,9 @@ package com.stanislavsharov.dpp.auth.api;
 import com.stanislavsharov.dpp.auth.api.dto.AuthResponse;
 import com.stanislavsharov.dpp.auth.api.dto.LoginRequest;
 import com.stanislavsharov.dpp.auth.api.dto.RegisterRequest;
+import com.stanislavsharov.dpp.auth.api.dto.VerifyEmailRequest;
 import com.stanislavsharov.dpp.auth.application.AuthService;
+import com.stanislavsharov.dpp.auth.application.EmailVerificationService;
 import com.stanislavsharov.dpp.auth.application.LoginResult;
 import com.stanislavsharov.dpp.user.api.UserMapper;
 import com.stanislavsharov.dpp.user.api.dto.UserResponse;
@@ -27,11 +29,21 @@ public class AuthController {
     private final AuthService authService;
     private final UserMapper userMapper;
     private final Duration accessTokenTtl;
+    private final EmailVerificationService emailVerificationService;
 
-    public  AuthController (AuthService authService, UserMapper userMapper,@Value("${security.jwt.access-token-ttl}") Duration accessTokenTtl) {
+    public  AuthController (AuthService authService, UserMapper userMapper,@Value("${security.jwt.access-token-ttl}") Duration accessTokenTtl, EmailVerificationService emailVerificationService) {
         this.authService = authService;
         this.userMapper = userMapper;
         this.accessTokenTtl = accessTokenTtl;
+        this.emailVerificationService = emailVerificationService;
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<Void> verifyEmail (@Valid @RequestBody VerifyEmailRequest verifyEmailRequest) {
+
+        emailVerificationService.verifyEmail(verifyEmailRequest.token());
+        return ResponseEntity.noContent().build();
+
     }
 
     @PostMapping("/register")
