@@ -137,6 +137,22 @@ class ProductRepositoryIntegrationTest {
     }
 
     @Test
+    void findByOrganizationAndIdReturnsOnlyMatchingProduct() {
+        Product saved = products.saveAndFlush(new Product(organization, category, "SKU-1", "Laptop", null));
+        Organization other = organizations.saveAndFlush(new Organization("Other organization", "other"));
+        entityManager.clear();
+
+        assertEquals(saved.getId(), products.findByOrganization_IdAndId(organization.getId(), saved.getId())
+                .orElseThrow().getId());
+        assertTrue(products.findByOrganization_IdAndId(other.getId(), saved.getId()).isEmpty());
+    }
+
+    @Test
+    void findByOrganizationAndIdReturnsEmptyForMissingProduct() {
+        assertTrue(products.findByOrganization_IdAndId(organization.getId(), UUID.randomUUID()).isEmpty());
+    }
+
+    @Test
     void deletingProductPreservesOrganizationAndCategory() {
         Product saved = products.saveAndFlush(new Product(organization, category, "SKU-1", "Laptop", null));
 

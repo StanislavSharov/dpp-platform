@@ -73,6 +73,15 @@ public class Product {
         return id;
     }
 
+    public void updateDetails(String name, String description) {
+        Objects.requireNonNull(name, "name cannot be null");
+        if (name.isBlank() || name.length() > 255) {
+            throw new IllegalArgumentException("name must contain between 1 and 255 characters");
+        }
+        this.name = name;
+        this.description = description;
+    }
+
     public Organization getOrganization() {
         return organization;
     }

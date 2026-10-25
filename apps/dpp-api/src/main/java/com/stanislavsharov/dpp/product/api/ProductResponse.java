@@ -1,6 +1,16 @@
-package com.stanislavsharov.dpp.organization.api.dto;
+package com.stanislavsharov.dpp.product.api;
 
 import java.time.Instant;
 import java.util.UUID;
 
-public record OrganizationResponse(UUID id , String name, String slug, Instant createdAt, Instant updatedAt){}
+public record ProductResponse(
+        UUID id,
+        UUID organizationId,
+        UUID categoryId,
+        String identifier,
+        String name,
+        String description,
+        Instant createdAt,
+        Instant updatedAt,
+        long version
+) {}
