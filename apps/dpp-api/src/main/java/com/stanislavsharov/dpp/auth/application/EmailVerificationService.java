@@ -40,6 +40,7 @@ public class EmailVerificationService {
         eventPublisher.publishEvent(new VerificationEmailRequested(user.getEmail(), rawToken));
     }
 
+    @Transactional
     public void verifyEmail (String rawToken) {
 
         if (rawToken == null || rawToken.isBlank()) {
@@ -52,7 +53,7 @@ public class EmailVerificationService {
                 .findByTokenHash(hashedToken)
                 .orElseThrow(InvalidVerificationTokenException::new);
 
-        User user = userRepository.findByIdForUpdate(token.getId())
+        User user = userRepository.findByIdForUpdate(token.getUserId())
                 .orElseThrow(InvalidVerificationTokenException::new);
 
 

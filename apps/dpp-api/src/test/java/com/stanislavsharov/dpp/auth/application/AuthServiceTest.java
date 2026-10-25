@@ -35,7 +35,8 @@ class AuthServiceTest {
         when(repository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
         when(encoder.matches("password123", "password-hash")).thenReturn(true);
         when(tokens.generateAccessToken(id)).thenReturn("access-token");
-        AuthController controller = new AuthController(service, new UserMapper(), Duration.ofMinutes(15));
+        AuthController controller = new AuthController(service, new UserMapper(), Duration.ofMinutes(15),
+                mock(EmailVerificationService.class));
 
         var response = controller.login(new LoginRequest(" USER@example.com ", "password123")).getBody();
 

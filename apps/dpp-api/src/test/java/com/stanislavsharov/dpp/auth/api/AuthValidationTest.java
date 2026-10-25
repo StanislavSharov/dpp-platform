@@ -1,6 +1,10 @@
 package com.stanislavsharov.dpp.auth.api;
 
 import com.stanislavsharov.dpp.auth.application.AuthService;
+import com.stanislavsharov.dpp.auth.application.EmailVerificationService;
+import com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import com.stanislavsharov.dpp.auth.application.LoginRateLimiter;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.LoginRateLimitException;
@@ -20,13 +24,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AuthValidationTest {
     private final AuthService service = mock(AuthService.class);
+    private final EmailVerificationService verificationService = mock(EmailVerificationService.class);
     private final LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
     private MockMvc mvc;
 
     @BeforeEach
     void setup() {
         validator.afterPropertiesSet();
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(service, new UserMapper(), Duration.ofMinutes(15)))
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(service, new UserMapper(), Duration.ofMinutes(15), verificationService))
                 .setControllerAdvice(new GlobalExceptionHandler()).setValidator(validator)
                 .addMappedInterceptors(new String[]{"/api/auth/login"},
                         new LoginThrottleInterceptor(new LoginRateLimiter(5, 2, Duration.ofMinutes(15), 100)))
@@ -35,6 +40,33 @@ class AuthValidationTest {
 
     @AfterEach
     void close() { validator.close(); }
+
+    @Test
+    void verificationReturnsNoContentAndPassesRawTokenToService() throws Exception {
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"raw-token\"}"))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+        verify(verificationService).verifyEmail("raw-token");
+    }
+
+    @Test
+    void invalidTokenReturns400InsteadOf500() throws Exception {
+        doThrow(new InvalidVerificationTokenException()).when(verificationService).verifyEmail("bad-token");
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"bad-token\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("INVALID_VERIFICATION_TOKEN"))
+                .andExpect(jsonPath("$.message").value("Verification token is invalid, expired, or already used"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"token\":null}", "{\"token\":\"\"}", "{\"token\":\"   \"}"})
+    void missingOrBlankTokenFailsValidationBeforeService(String body) throws Exception {
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.token").exists());
+        verifyNoInteractions(verificationService);
+    }
 
     @Test
     void weakPasswordReturnsFieldValidationError() throws Exception {
