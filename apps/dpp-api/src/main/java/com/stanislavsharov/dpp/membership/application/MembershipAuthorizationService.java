@@ -4,11 +4,9 @@ package com.stanislavsharov.dpp.membership.application;
 import com.stanislavsharov.dpp.membership.domain.Membership;
 import com.stanislavsharov.dpp.membership.domain.MembershipRole;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
-import java.net.PortUnreachableException;
 import java.util.Optional;
 import java.util.UUID;
 
