@@ -60,6 +60,12 @@ public class Product {
         this.category = Objects.requireNonNull(category, "category cannot be null");
         this.identifier = Objects.requireNonNull(identifier, "identifier cannot be null");
         this.name = Objects.requireNonNull(name, "name cannot be null");
+        if (identifier.isBlank()) {
+            throw new IllegalArgumentException("identifier cannot be blank");
+        }
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("name cannot be blank");
+        }
         this.description = description;
     }
 
