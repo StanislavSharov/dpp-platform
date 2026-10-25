@@ -66,6 +66,17 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
+    public void verifyEmail (Instant now ) {
+        Objects.requireNonNull(now);
+
+        if (emailVerifiedAt != null) {
+            throw new IllegalStateException("Email already verified");
+        }
+
+        this.emailVerifiedAt = now;
+
+    }
+
     public UUID getId() {
         return id;
     }

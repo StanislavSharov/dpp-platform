@@ -34,4 +34,5 @@ public class EmailVerificationService {
         tokenRepository.save(new EmailVerificationToken(user.getId(), tokenHash, expiresAt));
         eventPublisher.publishEvent(new VerificationEmailRequested(user.getEmail(), rawToken));
     }
+
 }
