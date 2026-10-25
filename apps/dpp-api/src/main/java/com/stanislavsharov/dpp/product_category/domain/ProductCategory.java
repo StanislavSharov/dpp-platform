@@ -9,7 +9,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "product_categories")
-public class Product_Category {
+public class ProductCategory {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -27,9 +27,9 @@ public class Product_Category {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    protected Product_Category() {}
+    protected ProductCategory() {}
 
-    public Product_Category(String code, String name) {
+    public ProductCategory(String code, String name) {
         this.code = Objects.requireNonNull(code, "code cannot be null");
         this.name = Objects.requireNonNull(name, "name cannot be null");
     }

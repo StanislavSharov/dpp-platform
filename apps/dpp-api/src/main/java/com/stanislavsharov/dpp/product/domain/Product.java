@@ -1,7 +1,7 @@
 package com.stanislavsharov.dpp.product.domain;
 
 import com.stanislavsharov.dpp.organization.domain.Organization;
-import com.stanislavsharov.dpp.product_category.domain.Product_Category;
+import com.stanislavsharov.dpp.product_category.domain.ProductCategory;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -29,7 +29,7 @@ public class Product {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false)
-    private Product_Category category;
+    private ProductCategory category;
 
     @Column(name = "identifier", nullable = false, length = 100)
     private String identifier;
@@ -54,7 +54,7 @@ public class Product {
 
     protected Product() {}
 
-    public Product(Organization organization, Product_Category category,
+    public Product(Organization organization, ProductCategory category,
                    String identifier, String name, String description) {
         this.organization = Objects.requireNonNull(organization, "organization cannot be null");
         this.category = Objects.requireNonNull(category, "category cannot be null");
@@ -71,7 +71,7 @@ public class Product {
         return organization;
     }
 
-    public Product_Category getCategory() {
+    public ProductCategory getCategory() {
         return category;
     }
 
