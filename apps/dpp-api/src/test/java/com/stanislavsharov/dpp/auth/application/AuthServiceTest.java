@@ -23,7 +23,7 @@ class AuthServiceTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final JwtTokenService tokens = mock(JwtTokenService.class);
     private final AuthService service = new AuthService(repository, encoder, tokens,
-            new LoginRateLimiter(5, 30, Duration.ofMinutes(15), 100));
+            new LoginRateLimiter(5, 30, Duration.ofMinutes(15), 100), mock(EmailVerificationService.class));
 
     @Test
     void loginReturnsTokenMetadataAndAuthenticatedUser() {
