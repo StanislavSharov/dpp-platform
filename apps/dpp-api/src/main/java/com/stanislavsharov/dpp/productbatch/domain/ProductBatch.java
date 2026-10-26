@@ -11,7 +11,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Entity
-@Table(name = "product_batches")
+@Table(name = "product_batches", uniqueConstraints = {
+        @UniqueConstraint(name = "uq_product_batches_product_number", columnNames = {"product_id", "batch_number"}),
+        @UniqueConstraint(name = "uq_product_batches_id_product", columnNames = {"id", "product_id"})
+})
 public class ProductBatch {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -21,7 +24,7 @@ public class ProductBatch {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(name = "batch_number", nullable = false, unique = true, length = 255)
+    @Column(name = "batch_number", nullable = false, length = 255)
     private String batchNumber;
 
     @Column(name = "manufactured_at")

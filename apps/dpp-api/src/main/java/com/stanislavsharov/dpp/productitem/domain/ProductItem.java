@@ -1,6 +1,7 @@
 package com.stanislavsharov.dpp.productitem.domain;
 
 import com.stanislavsharov.dpp.productbatch.domain.ProductBatch;
+import com.stanislavsharov.dpp.product.domain.Product;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -10,7 +11,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Entity
-@Table(name = "product_items")
+@Table(name = "product_items", uniqueConstraints =
+        @UniqueConstraint(name = "uq_product_items_product_serial", columnNames = {"product_id", "serial_number"}))
 public class ProductItem {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -20,7 +22,11 @@ public class ProductItem {
     @JoinColumn(name = "batch_id", nullable = false)
     private ProductBatch batch;
 
-    @Column(name = "serial_number", nullable = false, unique = true, length = 255)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
+
+    @Column(name = "serial_number", nullable = false, length = 255)
     private String serialNumber;
 
     @CreationTimestamp
@@ -39,6 +45,7 @@ public class ProductItem {
 
     public ProductItem(ProductBatch batch, String serialNumber) {
         this.batch = Objects.requireNonNull(batch, "batch cannot be null");
+        this.product = Objects.requireNonNull(batch.getProduct(), "batch product cannot be null");
         Objects.requireNonNull(serialNumber, "serialNumber cannot be null");
         if (serialNumber.isBlank() || serialNumber.length() > 255) {
             throw new IllegalArgumentException("serialNumber must contain between 1 and 255 characters");
@@ -52,6 +59,10 @@ public class ProductItem {
 
     public ProductBatch getBatch() {
         return batch;
+    }
+
+    public Product getProduct() {
+        return product;
     }
 
     public String getSerialNumber() {
