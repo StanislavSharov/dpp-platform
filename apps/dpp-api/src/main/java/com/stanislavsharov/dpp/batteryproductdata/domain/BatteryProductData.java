@@ -55,9 +55,23 @@ public class BatteryProductData {
             throw new IllegalArgumentException("chemistry must contain between 1 and 255 characters");
         }
         this.chemistry = chemistry;
-        this.nominalVoltage = Objects.requireNonNull(nominalVoltage, "nominalVoltage cannot be null");
-        this.capacityAh = Objects.requireNonNull(capacityAh, "capacityAh cannot be null");
-        this.energyWh = Objects.requireNonNull(energyWh, "energyWh cannot be null");
+        this.nominalVoltage = requirePositive(nominalVoltage, "nominalVoltage");
+        this.capacityAh = requirePositive(capacityAh, "capacityAh");
+        this.energyWh = requirePositive(energyWh, "energyWh");
+    }
+    private static BigDecimal requirePositive(
+            BigDecimal value,
+            String fieldName
+    ) {
+        Objects.requireNonNull(value, fieldName + " cannot be null");
+
+        if (value.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    fieldName + " must be positive"
+            );
+        }
+
+        return value;
     }
 
     public UUID getId() {

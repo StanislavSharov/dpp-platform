@@ -20,7 +20,7 @@ public class ProductItem {
     @JoinColumn(name = "batch_id", nullable = false)
     private ProductBatch batch;
 
-    @Column(name = "serial_number", nullable = false, length = 255)
+    @Column(name = "serial_number", nullable = false, unique = true, length = 255)
     private String serialNumber;
 
     @CreationTimestamp

@@ -21,7 +21,7 @@ public class ProductBatch {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(name = "batch_number", nullable = false, length = 255)
+    @Column(name = "batch_number", nullable = false, unique = true, length = 255)
     private String batchNumber;
 
     @Column(name = "manufactured_at")
