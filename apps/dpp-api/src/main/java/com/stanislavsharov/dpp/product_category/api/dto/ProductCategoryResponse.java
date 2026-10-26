@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.product_category.api;
+package com.stanislavsharov.dpp.product_category.api.dto;
 
 import java.time.Instant;
 import java.util.UUID;
