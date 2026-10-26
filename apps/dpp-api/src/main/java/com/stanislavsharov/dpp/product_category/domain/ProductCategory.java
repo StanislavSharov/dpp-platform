@@ -35,10 +35,9 @@ public class ProductCategory {
         this.name = name;
     }
 
-    public void updateDetails(String name, String code, boolean active) {
+    public void updateDetails(String name, boolean active) {
         validateDetails(name, code);
         this.name = name;
-        this.code = code;
         this.active = active;
     }
 

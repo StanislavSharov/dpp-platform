@@ -60,7 +60,7 @@ public class ProductCategoryService {
                 .ifPresent(existing -> {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Category code already exists");
                 });
-        category.updateDetails(name, code, active);
+        category.updateDetails(name, active);
         try {
             repository.flush();
         } catch (DataIntegrityViolationException exception) {
