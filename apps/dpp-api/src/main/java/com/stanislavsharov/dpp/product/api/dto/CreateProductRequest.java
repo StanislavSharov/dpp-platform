@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.product.api;
+package com.stanislavsharov.dpp.product.api.dto;
 
 
 import jakarta.validation.constraints.NotBlank;

@@ -1,5 +1,8 @@
 package com.stanislavsharov.dpp.product.api;
 
+import com.stanislavsharov.dpp.product.api.dto.CreateProductRequest;
+import com.stanislavsharov.dpp.product.api.dto.ProductResponse;
+import com.stanislavsharov.dpp.product.api.dto.UpdateProductRequest;
 import com.stanislavsharov.dpp.product.application.ProductService;
 import com.stanislavsharov.dpp.product.domain.Product;
 import jakarta.validation.Valid;
