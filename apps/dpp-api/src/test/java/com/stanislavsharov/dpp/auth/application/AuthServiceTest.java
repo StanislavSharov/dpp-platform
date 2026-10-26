@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,6 +30,7 @@ class AuthServiceTest {
     void loginReturnsTokenMetadataAndAuthenticatedUser() {
         UUID id = UUID.randomUUID();
         User user = new User("user@example.com", "password-hash");
+        user.verifyEmail(Instant.parse("2026-01-01T00:00:00Z"));
         ReflectionTestUtils.setField(user, "id", id);
         ReflectionTestUtils.setField(user, "firstName", "Jane");
         ReflectionTestUtils.setField(user, "lastName", "Doe");
