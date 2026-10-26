@@ -164,4 +164,43 @@ class ProductRepositoryIntegrationTest {
         assertTrue(organizations.findById(organization.getId()).isPresent());
         assertTrue(categories.findById(category.getId()).isPresent());
     }
+    @Test
+    void updatePersistsDetailsAndIncrementsVersion() {
+        Product saved = products.saveAndFlush(new Product(organization, category, "SKU", "Old", "Description"));
+        UUID id = saved.getId();
+        long version = saved.getVersion();
+        var createdAt = saved.getCreatedAt();
+        entityManager.clear();
+        Product loaded = products.findById(id).orElseThrow();
+        loaded.updateDetails("Updated", null);
+        products.flush();
+        entityManager.clear();
+        Product updated = products.findById(id).orElseThrow();
+        assertEquals("Updated", updated.getName());
+        assertNull(updated.getDescription());
+        assertEquals(version + 1, updated.getVersion());
+        assertEquals(createdAt, updated.getCreatedAt());
+        assertFalse(updated.getUpdatedAt().isBefore(updated.getCreatedAt()));
+    }
+
+    @Test
+    void staleDetachedUpdateIsRejectedByOptimisticLock() {
+        Product stale = products.saveAndFlush(new Product(organization, category, "SKU", "Old", null));
+        entityManager.clear();
+        Product current = products.findById(stale.getId()).orElseThrow();
+        current.updateDetails("First writer", null);
+        products.flush();
+        entityManager.clear();
+        stale.updateDetails("Stale writer", null);
+        assertThrows(org.springframework.dao.OptimisticLockingFailureException.class,
+                () -> products.saveAndFlush(stale));
+    }
+
+    @Test
+    void identifierExistenceCheckIsScopedToOrganization() {
+        products.saveAndFlush(new Product(organization, category, "SKU", "Name", null));
+        assertTrue(products.existsByOrganization_IdAndIdentifier(organization.getId(), "SKU"));
+        assertFalse(products.existsByOrganization_IdAndIdentifier(organization.getId(), "OTHER"));
+        assertFalse(products.existsByOrganization_IdAndIdentifier(UUID.randomUUID(), "SKU"));
+    }
 }

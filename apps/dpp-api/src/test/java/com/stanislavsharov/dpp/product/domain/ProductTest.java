@@ -44,4 +44,31 @@ class ProductTest {
         assertEquals("Gaming Laptop", product.getName());
         assertNull(product.getDescription());
     }
+    @Test
+    void updateChangesOnlyEditableFields() {
+        Product product = new Product(organization, category, "SKU", "Old", "Old description");
+        product.updateDetails("New", null);
+        assertEquals("New", product.getName());
+        assertNull(product.getDescription());
+        assertEquals("SKU", product.getIdentifier());
+        assertSame(organization, product.getOrganization());
+        assertSame(category, product.getCategory());
+    }
+
+    @Test
+    void invalidUpdateDoesNotPartiallyMutateEntity() {
+        Product product = new Product(organization, category, "SKU", "Old", "Old description");
+        for (String name : new String[]{"", " ", "x".repeat(256)}) {
+            assertThrows(IllegalArgumentException.class, () -> product.updateDetails(name, "Changed"));
+            assertEquals("Old", product.getName());
+            assertEquals("Old description", product.getDescription());
+        }
+        assertThrows(NullPointerException.class, () -> product.updateDetails(null, "Changed"));
+    }
+
+    @Test
+    void rejectsMissingRelationships() {
+        assertThrows(NullPointerException.class, () -> new Product(null, category, "SKU", "Name", null));
+        assertThrows(NullPointerException.class, () -> new Product(organization, null, "SKU", "Name", null));
+    }
 }
