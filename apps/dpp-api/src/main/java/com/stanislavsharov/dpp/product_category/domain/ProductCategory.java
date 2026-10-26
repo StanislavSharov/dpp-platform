@@ -34,6 +34,15 @@ public class ProductCategory {
         this.name = Objects.requireNonNull(name, "name cannot be null");
     }
 
+    public void updateDetails(String name, String code) {
+        Objects.requireNonNull(name, "name cannot be null");
+        if (name.isBlank() || name.length() > 255) {
+            throw new IllegalArgumentException("name must contain between 1 and 255 characters");
+        }
+        this.name = name;
+        this.code = code;
+    }
+
     public UUID getId() {
         return id;
     }

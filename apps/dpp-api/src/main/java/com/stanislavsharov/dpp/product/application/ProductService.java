@@ -54,7 +54,6 @@ public class ProductService {
         if (name == null || name.isBlank() || name.length() > 255) {
             throw new InvalidParameterException("name must contain between 1 and 255 characters");
         }
-
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         ProductCategory productCategory = productCategoryRepository.findById(categoryId)

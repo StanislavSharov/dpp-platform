@@ -107,7 +107,12 @@ class ProductServiceTest {
     @Test
     void rejectsMissingAuthenticationBeforeDatabaseAccess() {
         SecurityContextHolder.clearContext();
-        assertThrows(AuthenticationCredentialsNotFoundException.class, this::create);
+        // SpEL wraps the missing SecurityContext authentication exception.
+        Throwable failure = assertThrows(IllegalArgumentException.class, this::create);
+        while (failure.getCause() != null) {
+            failure = failure.getCause();
+        }
+        assertInstanceOf(AuthenticationCredentialsNotFoundException.class, failure);
         verifyNoInteractions(products, organizations, categories, memberships);
     }
 
