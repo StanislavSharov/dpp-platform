@@ -33,7 +33,7 @@ class ProductCategoryRepositoryIntegrationTest {
     @Autowired EntityManager entityManager;
 
     @Test
-    void saveReloadUpdatePreservesIdTimestampAndActive() {
+    void saveReloadUpdatePreservesCodeIdAndTimestamp() {
         ProductCategory saved = categories.saveAndFlush(new ProductCategory("CODE", "Name"));
         UUID id = saved.getId();
         var created = saved.getCreatedAt();
@@ -42,15 +42,15 @@ class ProductCategoryRepositoryIntegrationTest {
         ProductCategory loaded = categories.findByCode("CODE").orElseThrow();
         assertEquals(id, loaded.getId());
         assertTrue(loaded.isActive());
-        loaded.updateDetails("Updated", "NEW", false);
+        loaded.updateDetails("Updated", false);
         categories.flush();
         entityManager.clear();
         ProductCategory updated = categories.findById(id).orElseThrow();
-        assertEquals("NEW", updated.getCode());
+        assertEquals("CODE", updated.getCode());
         assertEquals("Updated", updated.getName());
         assertFalse(updated.isActive());
         assertEquals(created, updated.getCreatedAt());
-        assertTrue(categories.findByCode("CODE").isEmpty());
+        assertEquals(id, categories.findByCode("CODE").orElseThrow().getId());
     }
 
     @Test

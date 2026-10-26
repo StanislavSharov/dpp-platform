@@ -241,7 +241,7 @@ class CatalogApiSecurityTest {
         perform(post(CATEGORIES).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"CODE\",\"name\":\"Name\"}"))
                 .andExpect(status().isForbidden());
         perform(put(CATEGORIES + "/" + categoryId).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"code\":\"CODE\",\"name\":\"Name\",\"active\":false}"))
+                .content("{\"name\":\"Name\",\"active\":false}"))
                 .andExpect(status().isForbidden());
         perform(delete(CATEGORIES + "/" + categoryId)).andExpect(status().isForbidden());
         verifyNoInteractions(categories);

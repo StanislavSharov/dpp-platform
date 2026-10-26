@@ -80,25 +80,25 @@ class ProductCategoryServiceTest {
     }
 
     @Test
-    void updateChangesDetailsAndActiveAndAllowsSameCode() {
+    void updateChangesNameAndActiveButPreservesCode() {
         existingCategory();
-        when(repository.findByCode("CODE")).thenReturn(Optional.of(category));
-        assertSame(category, service.updateCategory(id, "CODE", "Updated", false));
+        assertSame(category, service.updateCategory(id, "Updated", false));
         assertEquals("Updated", category.getName());
+        assertEquals("CODE", category.getCode());
+        verify(repository, never()).findByCode(anyString());
         assertFalse(category.isActive());
         verify(repository).flush();
     }
 
     @Test
-    void updateCannotTakeAnotherCategoryCode() {
+    void repeatedUpdatesKeepOriginalCode() {
         existingCategory();
-        ProductCategory other = new ProductCategory("OTHER", "Other");
-        ReflectionTestUtils.setField(other, "id", UUID.randomUUID());
-        when(repository.findByCode("OTHER")).thenReturn(Optional.of(other));
-        assertStatus(409, () -> service.updateCategory(id, "OTHER", "Changed", false));
+        service.updateCategory(id, "First update", false);
+        service.updateCategory(id, "Second update", true);
         assertEquals("CODE", category.getCode());
+        assertEquals("Second update", category.getName());
         assertTrue(category.isActive());
-        verify(repository, never()).flush();
+        verify(repository, never()).findByCode(anyString());
     }
 
     @Test
@@ -127,7 +127,7 @@ class ProductCategoryServiceTest {
     @Test
     void missingCategoryReturns404ForReadUpdateAndDelete() {
         assertStatus(404, () -> service.getCategoryById(id));
-        assertStatus(404, () -> service.updateCategory(id, "CODE", "Name", true));
+        assertStatus(404, () -> service.updateCategory(id, "Name", true));
         assertStatus(404, () -> service.deleteCategory(id));
     }
 
@@ -152,7 +152,7 @@ class ProductCategoryServiceTest {
     void organizationRoleDoesNotGrantGlobalWriteAccess(String authority) {
         authenticate(authority);
         assertThrows(AccessDeniedException.class, () -> service.createCategory("CODE", "Name"));
-        assertThrows(AccessDeniedException.class, () -> service.updateCategory(id, "CODE", "Name", false));
+        assertThrows(AccessDeniedException.class, () -> service.updateCategory(id, "Name", false));
         assertThrows(AccessDeniedException.class, () -> service.deleteCategory(id));
         verifyNoInteractions(repository);
     }
@@ -177,7 +177,7 @@ class ProductCategoryServiceTest {
     void invalidIdsCannotReachRepository() {
         for (UUID invalid : new UUID[]{null, new UUID(0, 0)}) {
             assertThrows(AccessDeniedException.class, () -> service.getCategoryById(invalid));
-            assertThrows(AccessDeniedException.class, () -> service.updateCategory(invalid, "CODE", "Name", true));
+            assertThrows(AccessDeniedException.class, () -> service.updateCategory(invalid, "Name", true));
             assertThrows(AccessDeniedException.class, () -> service.deleteCategory(invalid));
         }
         verifyNoInteractions(repository);
@@ -187,11 +187,10 @@ class ProductCategoryServiceTest {
     void invalidDetailsAreRejectedBeforeDatabaseAccess() {
         for (String code : new String[]{null, "", " ", "x".repeat(51)}) {
             assertThrows(InvalidParameterException.class, () -> service.createCategory(code, "Name"));
-            assertThrows(InvalidParameterException.class, () -> service.updateCategory(id, code, "Name", true));
         }
         for (String name : new String[]{null, "", " ", "x".repeat(101)}) {
             assertThrows(InvalidParameterException.class, () -> service.createCategory("CODE", name));
-            assertThrows(InvalidParameterException.class, () -> service.updateCategory(id, "CODE", name, true));
+            assertThrows(InvalidParameterException.class, () -> service.updateCategory(id, name, true));
         }
         verifyNoInteractions(repository);
     }
@@ -200,7 +199,7 @@ class ProductCategoryServiceTest {
     void entityValidatesBeforeMutatingFields() {
         assertThrows(IllegalArgumentException.class, () -> new ProductCategory(" ", "Name"));
         assertThrows(IllegalArgumentException.class, () -> new ProductCategory("CODE", "x".repeat(101)));
-        assertThrows(IllegalArgumentException.class, () -> category.updateDetails("Changed", "x".repeat(51), false));
+        assertThrows(IllegalArgumentException.class, () -> category.updateDetails("x".repeat(101), false));
         assertEquals("Name", category.getName());
         assertEquals("CODE", category.getCode());
         assertTrue(category.isActive());

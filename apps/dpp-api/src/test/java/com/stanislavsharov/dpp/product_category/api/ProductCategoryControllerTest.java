@@ -47,7 +47,7 @@ class ProductCategoryControllerTest {
     @Test
     void createReturnsFullDtoAnd201() throws Exception {
         when(service.createCategory("CODE", "Name")).thenReturn(category);
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body(true)))
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"CODE\",\"name\":\"Name\"}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(id.toString()))
                 .andExpect(jsonPath("$.code").value("CODE")).andExpect(jsonPath("$.name").value("Name"))
                 .andExpect(jsonPath("$.active").value(true))
@@ -57,12 +57,13 @@ class ProductCategoryControllerTest {
 
     @Test
     void updatePassesFalseActiveAndReturnsDto() throws Exception {
-        category.updateDetails("Name", "CODE", false);
-        when(service.updateCategory(id, "CODE", "Name", false)).thenReturn(category);
+        category.updateDetails("Name", false);
+        when(service.updateCategory(id, "Name", false)).thenReturn(category);
         mvc.perform(put(URL + "/" + id).contentType(MediaType.APPLICATION_JSON).content(body(false)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id.toString()))
-                .andExpect(jsonPath("$.active").value(false));
-        verify(service).updateCategory(id, "CODE", "Name", false);
+                .andExpect(jsonPath("$.active").value(false))
+                .andExpect(jsonPath("$.code").value("CODE"));
+        verify(service).updateCategory(id, "Name", false);
     }
 
     @Test
@@ -90,7 +91,7 @@ class ProductCategoryControllerTest {
 
     @Test
     void oversizedFieldsAre400() throws Exception {
-        String invalid = body(true).replace("CODE", "c".repeat(51)).replace("Name", "n".repeat(101));
+        String invalid = "{\"code\":\"" + "c".repeat(51) + "\",\"name\":\"" + "n".repeat(101) + "\",\"active\":true}";
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(invalid))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.code").exists())
                 .andExpect(jsonPath("$.errors.name").exists());
@@ -115,11 +116,11 @@ class ProductCategoryControllerTest {
         when(service.createCategory("CODE", "Name")).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Category code already exists"));
         doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Category is used by products")).when(service).deleteCategory(id);
         mvc.perform(get(URL + "/" + id)).andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body(true))).andExpect(status().isConflict());
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"CODE\",\"name\":\"Name\"}")).andExpect(status().isConflict());
         mvc.perform(delete(URL + "/" + id)).andExpect(status().isConflict()).andExpect(jsonPath("$.status").value(409));
     }
 
     private String body(boolean active) {
-        return "{\"code\":\"CODE\",\"name\":\"Name\",\"active\":" + active + "}";
+        return "{\"name\":\"Name\",\"active\":" + active + "}";
     }
 }

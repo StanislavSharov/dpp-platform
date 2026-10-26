@@ -14,7 +14,7 @@ public class ProductCategory {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "code", nullable = false, unique = true, length = 50)
+    @Column(name = "code", nullable = false, unique = true, length = 50, updatable = false)
     private String code;
 
     @Column(name = "name", nullable = false, length = 100)

@@ -51,15 +51,10 @@ public class ProductCategoryService {
 
     @PreAuthorize("@productCategoryAuth.canUpdate(#categoryId, authentication)")
     @Transactional
-    public ProductCategory updateCategory(UUID categoryId, String code, String name, boolean active) {
+    public ProductCategory updateCategory(UUID categoryId, String name, boolean active) {
         requireId(categoryId, "categoryId");
-        validateDetails(code, name);
+        validateName(name);
         ProductCategory category = findRequiredCategory(categoryId);
-        repository.findByCode(code)
-                .filter(existing -> !categoryId.equals(existing.getId()))
-                .ifPresent(existing -> {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Category code already exists");
-                });
         category.updateDetails(name, active);
         try {
             repository.flush();
@@ -95,6 +90,10 @@ public class ProductCategoryService {
         if (code == null || code.isBlank() || code.length() > 50) {
             throw new InvalidParameterException("code must contain between 1 and 50 characters");
         }
+        validateName(name);
+    }
+
+    private void validateName(String name) {
         if (name == null || name.isBlank() || name.length() > 100) {
             throw new InvalidParameterException("name must contain between 1 and 100 characters");
         }

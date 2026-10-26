@@ -48,7 +48,7 @@ public class ProductCategoryController {
     public ResponseEntity<ProductCategoryResponse> updateCategory(
             @PathVariable UUID categoryId, @Valid @RequestBody UpdateProductCategoryRequest request) {
         return ResponseEntity.ok(productCategoryMapper.toResponse(
-                productCategoryService.updateCategory(categoryId, request.code(), request.name(), request.active())));
+                productCategoryService.updateCategory(categoryId, request.name(), request.active())));
     }
 
     @DeleteMapping("/{categoryId}")
