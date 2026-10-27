@@ -8,6 +8,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PassportSchemaVersionRepository extends JpaRepository<PassportSchemaVersion, UUID> {
+    boolean existsBySchema_Id(UUID schemaId);
+
+    @org.springframework.data.jpa.repository.Query("select coalesce(max(v.versionNumber), 0) from PassportSchemaVersion v where v.schema.id = :schemaId")
+    int findMaxVersionNumber(@org.springframework.data.repository.query.Param("schemaId") UUID schemaId);
+
     List<PassportSchemaVersion> findAllBySchema_IdOrderByVersionNumberDesc(UUID schemaId);
 
     Optional<PassportSchemaVersion> findBySchema_IdAndId(UUID schemaId, UUID id);

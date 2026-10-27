@@ -18,6 +18,11 @@ public interface PassportRepository extends JpaRepository <Passport, UUID> {
     boolean existsByProduct_Id(UUID productId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Passport p where p.product.organization.id = :organizationId and p.id = :id")
+    Optional<Passport> findByOrganizationIdAndIdForUpdate(@Param("organizationId") UUID organizationId,
+                                                       @Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Passport p where p.id = :id")
     Optional<Passport> findByIdForUpdate(@Param("id") UUID id);
 

@@ -46,6 +46,14 @@ public class PassportSchema {
         this.name = name;
     }
 
+    public void updateName(String name) {
+        Objects.requireNonNull(name, "name cannot be null");
+        if (name.isBlank() || name.length() > 100) {
+            throw new IllegalArgumentException("name must contain between 1 and 100 characters");
+        }
+        this.name = name;
+    }
+
     public UUID getId() {
         return id;
     }
