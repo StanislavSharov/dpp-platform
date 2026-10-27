@@ -3,16 +3,23 @@ package com.stanislavsharov.dpp.passportschemaversion.domain;
 import com.stanislavsharov.dpp.passportschema.domain.PassportSchema;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 @Entity
+@Immutable
 @Table(name = "passport_schema_versions", uniqueConstraints =
         @UniqueConstraint(name = "uq_passport_schema_versions_schema_number", columnNames = {"schema_id", "version_number"}))
 public class PassportSchemaVersion {
@@ -43,7 +50,36 @@ public class PassportSchemaVersion {
             throw new IllegalArgumentException("versionNumber must be positive");
         }
         this.versionNumber = versionNumber;
-        this.definition = new LinkedHashMap<>(Objects.requireNonNull(definition, "definition cannot be null"));
+        this.definition = copyObject(Objects.requireNonNull(definition, "definition cannot be null"));
+    }
+
+    private static Map<String, Object> copyObject(Map<?, ?> source) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        source.forEach((key, value) -> {
+            if (!(key instanceof String text)) {
+                throw new IllegalArgumentException("JSON object keys must be strings");
+            }
+            copy.put(text, copyValue(value));
+        });
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private static Object copyValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return copyObject(map);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> copy = new ArrayList<>(list.size());
+            list.forEach(element -> copy.add(copyValue(element)));
+            return Collections.unmodifiableList(copy);
+        }
+        if (value == null || value instanceof String || value instanceof Boolean
+                || value instanceof Byte || value instanceof Short || value instanceof Integer
+                || value instanceof Long || value instanceof BigInteger || value instanceof BigDecimal
+                || (value instanceof Double number && Double.isFinite(number))) {
+            return value;
+        }
+        throw new IllegalArgumentException("definition must contain only JSON objects, lists and scalar values");
     }
 
     public UUID getId() {
@@ -59,7 +95,7 @@ public class PassportSchemaVersion {
     }
 
     public Map<String, Object> getDefinition() {
-        return new LinkedHashMap<>(definition);
+        return copyObject(definition);
     }
 
     public Instant getCreatedAt() {
