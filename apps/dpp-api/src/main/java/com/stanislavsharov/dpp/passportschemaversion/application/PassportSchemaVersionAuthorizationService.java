@@ -15,4 +15,8 @@ public class PassportSchemaVersionAuthorizationService {
     public boolean canRead(Authentication authentication) {
         return authorization.canRead(authentication);
     }
+
+    public boolean canCreate(Authentication authentication) {
+        return authorization.canCreate(authentication);
+    }
 }
