@@ -78,8 +78,7 @@ public class PassportVersion {
         if (value == null || value instanceof String || value instanceof Boolean
                 || value instanceof Byte || value instanceof Short || value instanceof Integer
                 || value instanceof Long || value instanceof BigInteger || value instanceof BigDecimal
-                || (value instanceof Double number && Double.isFinite(number))
-                || (value instanceof Float number && Float.isFinite(number))) {
+                || (value instanceof Double number && Double.isFinite(number))) {
             return value;
         }
         throw new IllegalArgumentException("data must contain only JSON objects, lists and scalar values");
