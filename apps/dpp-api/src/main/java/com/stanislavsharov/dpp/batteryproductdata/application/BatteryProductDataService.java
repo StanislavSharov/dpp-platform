@@ -32,6 +32,11 @@ public class BatteryProductDataService {
         requireId(productId, "productId");
         validateDetails(chemistry, nominalVoltage, capacityAh, energyWh);
         Product parent = findParent(organizationId, productId);
+        if (!"BATTERY".equals(parent.getCategory().getCode())) {
+            throw new InvalidParameterException(
+                    "Battery data can only be created for BATTERY products"
+            );
+        }
         if (repository.existsByProduct_Id(parent.getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "BatteryProductData already exists for this product");
         }

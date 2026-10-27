@@ -47,17 +47,23 @@ public class BatteryProductData {
 
     protected BatteryProductData() {}
 
-    public BatteryProductData(Product product, String chemistry, BigDecimal nominalVoltage,
-                              BigDecimal capacityAh, BigDecimal energyWh) {
-        this.product = Objects.requireNonNull(product, "product cannot be null");
-        Objects.requireNonNull(chemistry, "chemistry cannot be null");
-        if (chemistry.isBlank() || chemistry.length() > 255) {
-            throw new IllegalArgumentException("chemistry must contain between 1 and 255 characters");
-        }
-        this.chemistry = chemistry;
-        this.nominalVoltage = requirePositive(nominalVoltage, "nominalVoltage");
-        this.capacityAh = requirePositive(capacityAh, "capacityAh");
-        this.energyWh = requirePositive(energyWh, "energyWh");
+    public BatteryProductData(
+            Product product,
+            String chemistry,
+            BigDecimal nominalVoltage,
+            BigDecimal capacityAh,
+            BigDecimal energyWh
+    ) {
+        this.product = Objects.requireNonNull(
+                product, "product cannot be null"
+        );
+
+        updateDetails(
+                chemistry,
+                nominalVoltage,
+                capacityAh,
+                energyWh
+        );
     }
     private static BigDecimal requirePositive(
             BigDecimal value,
