@@ -74,6 +74,28 @@ public class BatteryProductData {
         return value;
     }
 
+    public void updateDetails(String chemistry, BigDecimal nominalVoltage, BigDecimal capacityAh, BigDecimal energyWh) {
+        if (chemistry == null || chemistry.isBlank() || chemistry.length() > 255) {
+            throw new IllegalArgumentException("chemistry must contain between 1 and 255 characters");
+        }
+        if (nominalVoltage == null || nominalVoltage.signum() <= 0 || Math.max(nominalVoltage.scale(), 0) > 6
+                || nominalVoltage.precision() - nominalVoltage.scale() > 13) {
+            throw new IllegalArgumentException("nominalVoltage must be positive with at most 13 integer and 6 fractional digits");
+        }
+        if (capacityAh == null || capacityAh.signum() <= 0 || Math.max(capacityAh.scale(), 0) > 6
+                || capacityAh.precision() - capacityAh.scale() > 13) {
+            throw new IllegalArgumentException("capacityAh must be positive with at most 13 integer and 6 fractional digits");
+        }
+        if (energyWh == null || energyWh.signum() <= 0 || Math.max(energyWh.scale(), 0) > 6
+                || energyWh.precision() - energyWh.scale() > 13) {
+            throw new IllegalArgumentException("energyWh must be positive with at most 13 integer and 6 fractional digits");
+        }
+        this.chemistry = chemistry;
+        this.nominalVoltage = nominalVoltage;
+        this.capacityAh = capacityAh;
+        this.energyWh = energyWh;
+    }
+
     public UUID getId() {
         return id;
     }

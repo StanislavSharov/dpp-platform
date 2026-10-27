@@ -54,6 +54,14 @@ public class ProductBatch {
         this.manufacturedAt = manufacturedAt;
     }
 
+    public void updateDetails(String batchNumber, LocalDate manufacturedAt) {
+        if (batchNumber == null || batchNumber.isBlank() || batchNumber.length() > 255) {
+            throw new IllegalArgumentException("batchNumber must contain between 1 and 255 characters");
+        }
+        this.batchNumber = batchNumber;
+        this.manufacturedAt = manufacturedAt;
+    }
+
     public UUID getId() {
         return id;
     }
