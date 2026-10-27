@@ -22,6 +22,8 @@ import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.membership.domain.MembershipNotFoundException;
 import com.stanislavsharov.dpp.membership.domain.MembershipAlreadyExistsException;
 
+import com.stanislavsharov.dpp.common.domain.BusinessException;
+import com.stanislavsharov.dpp.common.domain.DomainValidationException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -29,6 +31,19 @@ import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiError> handleBusinessException(BusinessException exception) {
+        var businessError = exception.getError();
+        return ResponseEntity.status(businessError.getStatus()).body(new ApiError(
+                businessError.getStatus(), businessError.name(), businessError.getMessage(), Instant.now()));
+    }
+
+    @ExceptionHandler(DomainValidationException.class)
+    public ResponseEntity<ApiError> handleDomainValidation(DomainValidationException exception) {
+        return ResponseEntity.badRequest().body(new ApiError(400, "VALIDATION_FAILED",
+                "Request validation failed", Instant.now(), exception.getErrors()));
+    }
 
     @ExceptionHandler(com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException.class)
     public ResponseEntity<ApiError> handleInvalidVerificationToken(

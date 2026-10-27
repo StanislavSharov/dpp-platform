@@ -50,50 +50,18 @@ public class BatteryProductData {
     public BatteryProductData(Product product, String chemistry, BigDecimal nominalVoltage,
                               BigDecimal capacityAh, BigDecimal energyWh) {
         this.product = Objects.requireNonNull(product, "product cannot be null");
-        Objects.requireNonNull(chemistry, "chemistry cannot be null");
-        if (chemistry.isBlank() || chemistry.length() > 255) {
-            throw new IllegalArgumentException("chemistry must contain between 1 and 255 characters");
-        }
-        this.chemistry = chemistry;
-        this.nominalVoltage = requirePositive(nominalVoltage, "nominalVoltage");
-        this.capacityAh = requirePositive(capacityAh, "capacityAh");
-        this.energyWh = requirePositive(energyWh, "energyWh");
-    }
-    private static BigDecimal requirePositive(
-            BigDecimal value,
-            String fieldName
-    ) {
-        Objects.requireNonNull(value, fieldName + " cannot be null");
-
-        if (value.signum() <= 0) {
-            throw new IllegalArgumentException(
-                    fieldName + " must be positive"
-            );
-        }
-
-        return value;
+        apply(new BatterySpecifications(chemistry, nominalVoltage, capacityAh, energyWh));
     }
 
     public void updateDetails(String chemistry, BigDecimal nominalVoltage, BigDecimal capacityAh, BigDecimal energyWh) {
-        if (chemistry == null || chemistry.isBlank() || chemistry.length() > 255) {
-            throw new IllegalArgumentException("chemistry must contain between 1 and 255 characters");
-        }
-        if (nominalVoltage == null || nominalVoltage.signum() <= 0 || Math.max(nominalVoltage.scale(), 0) > 6
-                || nominalVoltage.precision() - nominalVoltage.scale() > 13) {
-            throw new IllegalArgumentException("nominalVoltage must be positive with at most 13 integer and 6 fractional digits");
-        }
-        if (capacityAh == null || capacityAh.signum() <= 0 || Math.max(capacityAh.scale(), 0) > 6
-                || capacityAh.precision() - capacityAh.scale() > 13) {
-            throw new IllegalArgumentException("capacityAh must be positive with at most 13 integer and 6 fractional digits");
-        }
-        if (energyWh == null || energyWh.signum() <= 0 || Math.max(energyWh.scale(), 0) > 6
-                || energyWh.precision() - energyWh.scale() > 13) {
-            throw new IllegalArgumentException("energyWh must be positive with at most 13 integer and 6 fractional digits");
-        }
-        this.chemistry = chemistry;
-        this.nominalVoltage = nominalVoltage;
-        this.capacityAh = capacityAh;
-        this.energyWh = energyWh;
+        apply(new BatterySpecifications(chemistry, nominalVoltage, capacityAh, energyWh));
+    }
+
+    private void apply(BatterySpecifications specifications) {
+        this.chemistry = specifications.chemistry();
+        this.nominalVoltage = specifications.nominalVoltage();
+        this.capacityAh = specifications.capacityAh();
+        this.energyWh = specifications.energyWh();
     }
 
     public UUID getId() {

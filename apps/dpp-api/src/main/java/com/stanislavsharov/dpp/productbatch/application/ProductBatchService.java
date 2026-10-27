@@ -5,11 +5,10 @@ import com.stanislavsharov.dpp.productbatch.domain.ProductBatch;
 import com.stanislavsharov.dpp.productbatch.persistence.ProductBatchRepository;
 import com.stanislavsharov.dpp.product.domain.Product;
 import com.stanislavsharov.dpp.product.persistence.ProductRepository;
-import org.springframework.http.HttpStatus;
+import com.stanislavsharov.dpp.common.domain.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import com.stanislavsharov.dpp.common.audit.NumberCorrectionAudit;
 import com.stanislavsharov.dpp.common.audit.NumberCorrectionAuditRepository;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -39,7 +38,7 @@ public class ProductBatchService {
         validateBatchNumber(batchNumber);
         Product parent = findParent(organizationId, productId);
         if (repository.existsByProduct_IdAndBatchNumber(parent.getId(), batchNumber)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "ProductBatch already exists for this product");
+            throw new BusinessException(BusinessError.BATCH_NUMBER_ALREADY_EXISTS);
         }
         return repository.saveAndFlush(new ProductBatch(parent, batchNumber, manufacturedAt));
     }
@@ -61,11 +60,10 @@ public class ProductBatchService {
 
     @PreAuthorize("@productBatchAuth.canUpdate(#organizationId, authentication)")
     @Transactional
-    public ProductBatch update(UUID organizationId, UUID id, LocalDate manufacturedAt) {
+    public ProductBatch update(UUID organizationId, UUID id, LocalDate manufacturedAt, Long expectedVersion) {
+        ExpectedVersion.requireValid(expectedVersion);
         ProductBatch entity = findRequired(organizationId, id);
-        if (entity.getProductionDataFinalizedAt() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Production data is already finalized");
-        }
+        ExpectedVersion.check(entity.getVersion(), expectedVersion);
         entity.updateManufacturedAt(manufacturedAt);
         repository.flush();
         return entity;
@@ -75,10 +73,7 @@ public class ProductBatchService {
     @Transactional
     public ProductBatch finalizeProductionData(UUID organizationId, UUID id, Long expectedVersion) {
         ProductBatch entity = findRequired(organizationId, id);
-        checkVersion(entity.getVersion(), expectedVersion);
-        if (entity.getProductionDataFinalizedAt() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Production data is already finalized");
-        }
+        ExpectedVersion.check(entity.getVersion(), expectedVersion);
         entity.finalizeProductionData(Instant.now());
         repository.flush();
         return entity;
@@ -87,20 +82,12 @@ public class ProductBatchService {
     @PreAuthorize("@productBatchAuth.canCorrectNumber(#organizationId, authentication)")
     @Transactional
     public ProductBatch correctNumber(UUID organizationId, UUID id, String newNumber, String reason, Long expectedVersion) {
-        if (newNumber == null || newNumber.isBlank() || newNumber.length() > 255) {
-            throw new InvalidParameterException("newNumber must contain between 1 and 255 characters");
-        }
-        if (reason == null || reason.isBlank() || reason.length() > 1000) {
-            throw new InvalidParameterException("reason must contain between 1 and 1000 characters");
-        }
+        NumberCorrection correction = new NumberCorrection(newNumber, reason, expectedVersion);
         ProductBatch entity = findRequired(organizationId, id);
-        checkVersion(entity.getVersion(), expectedVersion);
         String oldNumber = entity.getBatchNumber();
-        if (oldNumber.equals(newNumber)) {
-            throw new InvalidParameterException("Corrected number must differ from the current number");
-        }
+        correction.checkAgainst(oldNumber, entity.getVersion());
         if (repository.existsByProduct_IdAndBatchNumberAndIdNot(entity.getProduct().getId(), newNumber, id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Number already exists for this product");
+            throw new BusinessException(BusinessError.BATCH_NUMBER_ALREADY_EXISTS);
         }
         UUID actorId = UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
         auditRepository.save(new NumberCorrectionAudit(NumberCorrectionAudit.TargetType.PRODUCT_BATCH,
@@ -108,15 +95,6 @@ public class ProductBatchService {
         entity.correctBatchNumber(newNumber);
         repository.flush();
         return entity;
-    }
-
-    private void checkVersion(long actualVersion, Long expectedVersion) {
-        if (expectedVersion == null || expectedVersion < 0) {
-            throw new InvalidParameterException("expectedVersion must be non-negative");
-        }
-        if (actualVersion != expectedVersion) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Record has changed; reload before continuing");
-        }
     }
 
     @PreAuthorize("@productBatchAuth.canDelete(#organizationId, authentication)")
@@ -130,12 +108,12 @@ public class ProductBatchService {
         requireId(organizationId, "organizationId");
         requireId(id, "id");
         return repository.findByProduct_Organization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "ProductBatch not found"));
+                .orElseThrow(() -> new BusinessException(BusinessError.PRODUCT_BATCH_NOT_FOUND));
     }
 
     private Product findParent(UUID organizationId, UUID id) {
         return parents.findByOrganization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new BusinessException(BusinessError.PRODUCT_NOT_FOUND));
     }
 
     private void validateBatchNumber(String batchNumber) {

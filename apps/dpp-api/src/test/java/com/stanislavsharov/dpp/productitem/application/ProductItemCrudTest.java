@@ -25,7 +25,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
+import com.stanislavsharov.dpp.common.domain.BusinessException;
+import com.stanislavsharov.dpp.common.domain.DomainValidationException;
 import org.mockito.ArgumentCaptor;
 import java.util.*;
 import java.time.LocalDate;
@@ -121,9 +122,9 @@ class ProductItemCrudTest {
         allow(MembershipRole.OWNER);
         existing();
         assertStatus(409, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", 1L));
-        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "CORRECTED", " ", 0L));
-        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", null));
-        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "SERIAL", "Reason", 0L));
+        assertThrows(DomainValidationException.class, () -> service.correctNumber(orgId, id, "CORRECTED", " ", 0L));
+        assertThrows(DomainValidationException.class, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", null));
+        assertThrows(BusinessException.class, () -> service.correctNumber(orgId, id, "SERIAL", "Reason", 0L));
         when(repository.existsByProduct_IdAndSerialNumberAndIdNot(productId, "DUPLICATE", id)).thenReturn(true);
         assertStatus(409, () -> service.correctNumber(orgId, id, "DUPLICATE", "Reason", 0L));
         assertEquals("SERIAL", entity.getSerialNumber());
@@ -223,6 +224,6 @@ class ProductItemCrudTest {
         when(memberships.findByUser_IdAndOrganization_Id(userId, orgId)).thenReturn(Optional.of(member));
     }
     private void assertStatus(int expected, org.junit.jupiter.api.function.Executable operation) {
-        assertEquals(expected, assertThrows(ResponseStatusException.class, operation).getStatusCode().value());
+        assertEquals(expected, assertThrows(BusinessException.class, operation).getError().getStatus());
     }
 }

@@ -40,7 +40,7 @@ public class ProductBatchController {
     @PutMapping("/{id}")
     public ResponseEntity<ProductBatchResponse> update(@RequestParam UUID organizationId, @PathVariable UUID id,
                                                @Valid @RequestBody UpdateProductBatchRequest request) {
-        return ResponseEntity.ok(mapper.toResponse(service.update(organizationId, id, request.manufacturedAt())));
+        return ResponseEntity.ok(mapper.toResponse(service.update(organizationId, id, request.manufacturedAt(), request.expectedVersion())));
     }
 
     @DeleteMapping("/{id}")

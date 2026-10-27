@@ -3,6 +3,8 @@ package com.stanislavsharov.dpp.productbatch.domain;
 import com.stanislavsharov.dpp.product.domain.Product;
 import java.time.LocalDate;
 import jakarta.persistence.*;
+import com.stanislavsharov.dpp.common.domain.BusinessException;
+import com.stanislavsharov.dpp.common.domain.BusinessError;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -59,14 +61,14 @@ public class ProductBatch {
 
     public void updateManufacturedAt(LocalDate manufacturedAt) {
         if (productionDataFinalizedAt != null) {
-            throw new IllegalStateException("Production data is already finalized");
+            throw new BusinessException(BusinessError.PRODUCTION_DATA_FINALIZED);
         }
         this.manufacturedAt = manufacturedAt;
     }
 
     public void finalizeProductionData(Instant now) {
         if (productionDataFinalizedAt != null) {
-            throw new IllegalStateException("Production data is already finalized");
+            throw new BusinessException(BusinessError.PRODUCTION_DATA_FINALIZED);
         }
         this.productionDataFinalizedAt = Objects.requireNonNull(now, "now cannot be null");
     }

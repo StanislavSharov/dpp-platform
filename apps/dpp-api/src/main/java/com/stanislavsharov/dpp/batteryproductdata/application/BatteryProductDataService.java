@@ -1,15 +1,14 @@
 package com.stanislavsharov.dpp.batteryproductdata.application;
 
-import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import com.stanislavsharov.dpp.batteryproductdata.domain.BatteryProductData;
 import com.stanislavsharov.dpp.batteryproductdata.persistence.BatteryProductDataRepository;
 import com.stanislavsharov.dpp.product.domain.Product;
 import com.stanislavsharov.dpp.product.persistence.ProductRepository;
-import org.springframework.http.HttpStatus;
+import com.stanislavsharov.dpp.common.domain.*;
+import com.stanislavsharov.dpp.batteryproductdata.domain.BatterySpecifications;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.UUID;
 import java.math.BigDecimal;
@@ -30,15 +29,13 @@ public class BatteryProductDataService {
     public BatteryProductData create(UUID organizationId, UUID productId, String chemistry, BigDecimal nominalVoltage, BigDecimal capacityAh, BigDecimal energyWh) {
         requireId(organizationId, "organizationId");
         requireId(productId, "productId");
-        validateDetails(chemistry, nominalVoltage, capacityAh, energyWh);
+        new BatterySpecifications(chemistry, nominalVoltage, capacityAh, energyWh);
         Product parent = findParent(organizationId, productId);
         if (!"BATTERY".equals(parent.getCategory().getCode())) {
-            throw new InvalidParameterException(
-                    "Battery data can only be created for BATTERY products"
-            );
+            throw new BusinessException(BusinessError.BATTERY_PRODUCT_REQUIRED);
         }
         if (repository.existsByProduct_Id(parent.getId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "BatteryProductData already exists for this product");
+            throw new BusinessException(BusinessError.BATTERY_DATA_ALREADY_EXISTS);
         }
         return repository.saveAndFlush(new BatteryProductData(parent, chemistry, nominalVoltage, capacityAh, energyWh));
     }
@@ -60,11 +57,13 @@ public class BatteryProductDataService {
 
     @PreAuthorize("@batteryProductDataAuth.canUpdate(#organizationId, authentication)")
     @Transactional
-    public BatteryProductData update(UUID organizationId, UUID id, String chemistry, BigDecimal nominalVoltage, BigDecimal capacityAh, BigDecimal energyWh) {
+    public BatteryProductData update(UUID organizationId, UUID id, String chemistry, BigDecimal nominalVoltage, BigDecimal capacityAh, BigDecimal energyWh, Long expectedVersion) {
         requireId(organizationId, "organizationId");
         requireId(id, "id");
-        validateDetails(chemistry, nominalVoltage, capacityAh, energyWh);
+        new BatterySpecifications(chemistry, nominalVoltage, capacityAh, energyWh);
+        ExpectedVersion.requireValid(expectedVersion);
         BatteryProductData entity = findRequired(organizationId, id);
+        ExpectedVersion.check(entity.getVersion(), expectedVersion);
         entity.updateDetails(chemistry, nominalVoltage, capacityAh, energyWh);
         repository.flush();
         return entity;
@@ -81,29 +80,12 @@ public class BatteryProductDataService {
         requireId(organizationId, "organizationId");
         requireId(id, "id");
         return repository.findByProduct_Organization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "BatteryProductData not found"));
+                .orElseThrow(() -> new BusinessException(BusinessError.BATTERY_DATA_NOT_FOUND));
     }
 
     private Product findParent(UUID organizationId, UUID id) {
         return parents.findByOrganization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new BusinessException(BusinessError.PRODUCT_NOT_FOUND));
     }
 
-    private void validateDetails(String chemistry, BigDecimal nominalVoltage, BigDecimal capacityAh, BigDecimal energyWh) {
-        if (chemistry == null || chemistry.isBlank() || chemistry.length() > 255) {
-            throw new InvalidParameterException("chemistry must contain between 1 and 255 characters");
-        }
-        if (nominalVoltage == null || nominalVoltage.signum() <= 0 || Math.max(nominalVoltage.scale(), 0) > 6
-                || nominalVoltage.precision() - nominalVoltage.scale() > 13) {
-            throw new InvalidParameterException("nominalVoltage must be positive with at most 13 integer and 6 fractional digits");
-        }
-        if (capacityAh == null || capacityAh.signum() <= 0 || Math.max(capacityAh.scale(), 0) > 6
-                || capacityAh.precision() - capacityAh.scale() > 13) {
-            throw new InvalidParameterException("capacityAh must be positive with at most 13 integer and 6 fractional digits");
-        }
-        if (energyWh == null || energyWh.signum() <= 0 || Math.max(energyWh.scale(), 0) > 6
-                || energyWh.precision() - energyWh.scale() > 13) {
-            throw new InvalidParameterException("energyWh must be positive with at most 13 integer and 6 fractional digits");
-        }
-    }
 }

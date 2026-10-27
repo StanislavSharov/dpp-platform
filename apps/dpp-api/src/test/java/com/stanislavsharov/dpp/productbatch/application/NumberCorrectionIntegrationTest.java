@@ -33,7 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.web.server.ResponseStatusException;
+import com.stanislavsharov.dpp.common.domain.BusinessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -143,9 +143,9 @@ class NumberCorrectionIntegrationTest {
 
     @Test
     void finalizationPersistsAndBlocksDateChangesButAllowsAuditedCorrection() {
-        batchService.update(orgId, batch.getId(), LocalDate.of(2026, 2, 1));
+        batchService.update(orgId, batch.getId(), LocalDate.of(2026, 2, 1), 0L);
         batchService.finalizeProductionData(orgId, batch.getId(), 1L);
-        assertConflict(() -> batchService.update(orgId, batch.getId(), null));
+        assertConflict(() -> batchService.update(orgId, batch.getId(), null, 2L));
         assertConflict(() -> batchService.finalizeProductionData(orgId, batch.getId(), 2L));
         batchService.correctNumber(orgId, batch.getId(), "FIXED", "Original label was wrong", 2L);
         var persisted = batches.findById(batch.getId()).orElseThrow();
@@ -174,10 +174,20 @@ class NumberCorrectionIntegrationTest {
         assertEquals(1, auditCount(item.getId()));
     }
 
+    @Test
+    void staleOrdinaryUpdateCannotOverwriteNewerDate() {
+        batchService.update(orgId, batch.getId(), LocalDate.of(2026, 2, 1), 0L);
+        assertConflict(() -> batchService.update(orgId, batch.getId(), LocalDate.of(2026, 3, 1), 0L));
+        var persisted = batches.findById(batch.getId()).orElseThrow();
+        assertEquals(LocalDate.of(2026, 2, 1), persisted.getManufacturedAt());
+        assertEquals(1, persisted.getVersion());
+        assertEquals(0, auditCount(batch.getId()));
+    }
+
     private int auditCount(UUID id) {
         return jdbc.queryForObject("select count(*) from number_correction_audit where target_id = ?", Integer.class, id);
     }
     private void assertConflict(org.junit.jupiter.api.function.Executable action) {
-        assertEquals(409, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
+        assertEquals(409, assertThrows(BusinessException.class, action).getError().getStatus());
     }
 }

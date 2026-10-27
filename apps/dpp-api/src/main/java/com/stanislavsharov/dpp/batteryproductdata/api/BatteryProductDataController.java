@@ -39,7 +39,7 @@ public class BatteryProductDataController {
     @PutMapping("/{id}")
     public ResponseEntity<BatteryProductDataResponse> update(@RequestParam UUID organizationId, @PathVariable UUID id,
                                                @Valid @RequestBody UpdateBatteryProductDataRequest request) {
-        return ResponseEntity.ok(mapper.toResponse(service.update(organizationId, id, request.chemistry(), request.nominalVoltage(), request.capacityAh(), request.energyWh())));
+        return ResponseEntity.ok(mapper.toResponse(service.update(organizationId, id, request.chemistry(), request.nominalVoltage(), request.capacityAh(), request.energyWh(), request.expectedVersion())));
     }
 
     @DeleteMapping("/{id}")

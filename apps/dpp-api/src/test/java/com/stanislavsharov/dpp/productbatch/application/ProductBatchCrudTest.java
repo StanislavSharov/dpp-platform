@@ -25,7 +25,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
+import com.stanislavsharov.dpp.common.domain.BusinessException;
+import com.stanislavsharov.dpp.common.domain.DomainValidationException;
 import org.mockito.ArgumentCaptor;
 import java.util.*;
 import java.time.LocalDate;
@@ -121,9 +122,9 @@ class ProductBatchCrudTest {
         allow(MembershipRole.OWNER);
         existing();
         assertStatus(409, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", 1L));
-        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "CORRECTED", " ", 0L));
-        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", null));
-        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "BATCH", "Reason", 0L));
+        assertThrows(DomainValidationException.class, () -> service.correctNumber(orgId, id, "CORRECTED", " ", 0L));
+        assertThrows(DomainValidationException.class, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", null));
+        assertThrows(BusinessException.class, () -> service.correctNumber(orgId, id, "BATCH", "Reason", 0L));
         when(repository.existsByProduct_IdAndBatchNumberAndIdNot(productId, "DUPLICATE", id)).thenReturn(true);
         assertStatus(409, () -> service.correctNumber(orgId, id, "DUPLICATE", "Reason", 0L));
         assertEquals("BATCH", entity.getBatchNumber());
@@ -176,16 +177,16 @@ class ProductBatchCrudTest {
     void ordinaryUpdateOnlyChangesDateAndIsBlockedAfterFinalization() throws Exception {
         allow(MembershipRole.EDITOR);
         existing();
-        service.update(orgId, id, LocalDate.of(2026, 2, 1));
+        service.update(orgId, id, LocalDate.of(2026, 2, 1), 0L);
         assertEquals("BATCH", entity.getBatchNumber());
         assertEquals(LocalDate.of(2026, 2, 1), entity.getManufacturedAt());
         verifyNoInteractions(auditRepository);
         allow(MembershipRole.OWNER);
         service.finalizeProductionData(orgId, id, 0L);
         assertNotNull(entity.getProductionDataFinalizedAt());
-        assertStatus(409, () -> service.update(orgId, id, null));
+        assertStatus(409, () -> service.update(orgId, id, null, 0L));
         assertStatus(409, () -> service.finalizeProductionData(orgId, id, 0L));
-        assertThrows(IllegalStateException.class, () -> entity.updateManufacturedAt(null));
+        assertThrows(BusinessException.class, () -> entity.updateManufacturedAt(null));
     }
 
     @ParameterizedTest
@@ -206,13 +207,13 @@ class ProductBatchCrudTest {
         assertEquals("BATCH", entity.getBatchNumber());
         verifyNoInteractions(auditRepository);
         mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"manufacturedAt\":\"2026-02-01\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"manufacturedAt\":\"2026-02-01\",\"expectedVersion\":0}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.batchNumber").value("BATCH"));
         mvc.perform(post(URL + "/" + id + "/finalize-production-data").param("organizationId", orgId.toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"expectedVersion\":0}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.productionDataFinalizedAt").isNotEmpty());
         mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"manufacturedAt\":null}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"manufacturedAt\":null,\"expectedVersion\":0}"))
                 .andExpect(status().isConflict());
     }
 
@@ -248,6 +249,28 @@ class ProductBatchCrudTest {
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
 
+    @Test
+    void ordinaryUpdateRequiresCurrentVersionAndUsesStableApiErrors() throws Exception {
+        allow(MembershipRole.OWNER);
+        existing();
+        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"manufacturedAt\":null}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors.expectedVersion").exists());
+        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"manufacturedAt\":null,\"expectedVersion\":1}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"))
+                .andExpect(jsonPath("$.message").value("Record was changed or deleted by another request"))
+                .andExpect(jsonPath("$.status").value(409)).andExpect(jsonPath("$.timestamp").isNotEmpty());
+        verify(repository, never()).flush();
+        service.finalizeProductionData(orgId, id, 0L);
+        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"manufacturedAt\":null,\"expectedVersion\":0}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRODUCTION_DATA_FINALIZED"));
+        mvc.perform(get(URL + "/" + UUID.randomUUID()).param("organizationId", orgId.toString()))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PRODUCT_BATCH_NOT_FOUND"));
+    }
+
     private void existing() {
         when(parents.findByOrganization_IdAndId(orgId, productId)).thenReturn(Optional.of(product));
         when(repository.findByProduct_Organization_IdAndId(orgId, id)).thenReturn(Optional.of(entity));
@@ -258,6 +281,6 @@ class ProductBatchCrudTest {
         when(memberships.findByUser_IdAndOrganization_Id(userId, orgId)).thenReturn(Optional.of(member));
     }
     private void assertStatus(int expected, org.junit.jupiter.api.function.Executable operation) {
-        assertEquals(expected, assertThrows(ResponseStatusException.class, operation).getStatusCode().value());
+        assertEquals(expected, assertThrows(BusinessException.class, operation).getError().getStatus());
     }
 }

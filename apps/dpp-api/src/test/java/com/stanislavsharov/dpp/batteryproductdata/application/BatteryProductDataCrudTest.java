@@ -24,7 +24,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
+import com.stanislavsharov.dpp.common.domain.BusinessException;
+import com.stanislavsharov.dpp.common.domain.DomainValidationException;
 import java.util.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -82,12 +83,12 @@ class BatteryProductDataCrudTest {
         assertEquals(List.of(entity), service.findAll(orgId, productId));
         if (role == MembershipRole.VIEWER) {
             assertThrows(AccessDeniedException.class, () -> service.create(orgId, productId, "LFP", new BigDecimal("3.2"), new BigDecimal("10"), new BigDecimal("32")));
-            assertThrows(AccessDeniedException.class, () -> service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74")));
+            assertThrows(AccessDeniedException.class, () -> service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74"), 0L));
             verify(repository, never()).saveAndFlush(any());
             verify(repository, never()).flush();
         } else {
             assertSame(entity, service.create(orgId, productId, "LFP", new BigDecimal("3.2"), new BigDecimal("10"), new BigDecimal("32")));
-            assertSame(entity, service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74")));
+            assertSame(entity, service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74"), 0L));
             assertSame(product, entity.getProduct());
         }
         if (role == MembershipRole.OWNER || role == MembershipRole.ADMIN) {
@@ -104,7 +105,7 @@ class BatteryProductDataCrudTest {
         assertThrows(AccessDeniedException.class, () -> service.create(orgId, productId, "LFP", new BigDecimal("3.2"), new BigDecimal("10"), new BigDecimal("32")));
         assertThrows(AccessDeniedException.class, () -> service.findAll(orgId, productId));
         assertThrows(AccessDeniedException.class, () -> service.findById(orgId, id));
-        assertThrows(AccessDeniedException.class, () -> service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74")));
+        assertThrows(AccessDeniedException.class, () -> service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74"), 0L));
         assertThrows(AccessDeniedException.class, () -> service.delete(orgId, id));
         verifyNoInteractions(repository, parents);
     }
@@ -114,7 +115,7 @@ class BatteryProductDataCrudTest {
         allow(MembershipRole.OWNER);
         UUID foreign = UUID.randomUUID();
         assertThrows(AccessDeniedException.class, () -> service.findById(foreign, id));
-        assertThrows(AccessDeniedException.class, () -> service.update(foreign, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74")));
+        assertThrows(AccessDeniedException.class, () -> service.update(foreign, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74"), 0L));
         verifyNoInteractions(repository, parents);
     }
 
@@ -130,7 +131,7 @@ class BatteryProductDataCrudTest {
     void missingOrForeignRecordIs404() {
         allow(MembershipRole.OWNER);
         assertStatus(404, () -> service.findById(orgId, id));
-        assertStatus(404, () -> service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74")));
+        assertStatus(404, () -> service.update(orgId, id, "NMC", new BigDecimal("3.7"), new BigDecimal("20"), new BigDecimal("74"), 0L));
         assertStatus(404, () -> service.delete(orgId, id));
         verify(repository, never()).flush();
         verify(repository, never()).delete(any());
@@ -148,8 +149,8 @@ class BatteryProductDataCrudTest {
     @Test
     void invalidDetailsAndIdsFailBeforePersistence() {
         allow(MembershipRole.OWNER);
-        assertThrows(InvalidParameterException.class, () -> service.create(orgId, productId, " ", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE));
-        assertThrows(InvalidParameterException.class, () -> service.update(orgId, id, " ", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE));
+        assertThrows(DomainValidationException.class, () -> service.create(orgId, productId, " ", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE));
+        assertThrows(DomainValidationException.class, () -> service.update(orgId, id, " ", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, 0L));
         assertThrows(InvalidParameterException.class, () -> service.findById(orgId, new UUID(0, 0)));
         assertThrows(InvalidParameterException.class, () -> service.create(orgId, null, "LFP", new BigDecimal("3.2"), new BigDecimal("10"), new BigDecimal("32")));
         verifyNoInteractions(repository, parents);
@@ -171,7 +172,7 @@ class BatteryProductDataCrudTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id.toString()));
         mvc.perform(get(URL).param("organizationId", orgId.toString()).param("productId", productId.toString()))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
-        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString()).contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString()).contentType(MediaType.APPLICATION_JSON).content(BODY.substring(0, BODY.length() - 1) + ",\"expectedVersion\":0}"))
                 .andExpect(status().isOk());
         mvc.perform(delete(URL + "/" + id).param("organizationId", orgId.toString()))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
@@ -200,9 +201,9 @@ class BatteryProductDataCrudTest {
         allow(MembershipRole.OWNER);
         for (BigDecimal invalid : new BigDecimal[]{null, BigDecimal.ZERO, new BigDecimal("-1"),
                 new BigDecimal("0.0000001"), new BigDecimal("10000000000000")}) {
-            assertThrows(InvalidParameterException.class, () -> service.create(orgId, productId, "LFP", invalid, BigDecimal.ONE, BigDecimal.ONE));
-            assertThrows(InvalidParameterException.class, () -> service.update(orgId, id, "LFP", BigDecimal.ONE, invalid, BigDecimal.ONE));
-            assertThrows(InvalidParameterException.class, () -> service.create(orgId, productId, "LFP", BigDecimal.ONE, BigDecimal.ONE, invalid));
+            assertThrows(DomainValidationException.class, () -> service.create(orgId, productId, "LFP", invalid, BigDecimal.ONE, BigDecimal.ONE));
+            assertThrows(DomainValidationException.class, () -> service.update(orgId, id, "LFP", BigDecimal.ONE, invalid, BigDecimal.ONE, 0L));
+            assertThrows(DomainValidationException.class, () -> service.create(orgId, productId, "LFP", BigDecimal.ONE, BigDecimal.ONE, invalid));
         }
         verifyNoInteractions(repository, parents);
     }
@@ -212,8 +213,25 @@ class BatteryProductDataCrudTest {
         allow(MembershipRole.OWNER);
         Product other = new Product(product.getOrganization(), new ProductCategory("TEXTILE", "Textile"), "OTHER", "Other", null);
         when(parents.findByOrganization_IdAndId(orgId, productId)).thenReturn(Optional.of(other));
-        assertThrows(InvalidParameterException.class, () -> service.create(orgId, productId, "LFP", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE));
+        assertThrows(BusinessException.class, () -> service.create(orgId, productId, "LFP", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE));
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void ordinaryUpdateRequiresVersionAndRejectsStaleClientWithoutMutation() throws Exception {
+        allow(MembershipRole.OWNER);
+        existing();
+        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors.expectedVersion").exists());
+        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content(BODY.substring(0, BODY.length() - 1) + ",\"expectedVersion\":1}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
+        assertEquals("LFP", entity.getChemistry());
+        verify(repository, never()).flush();
+        mvc.perform(get(URL + "/" + UUID.randomUUID()).param("organizationId", orgId.toString()))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("BATTERY_DATA_NOT_FOUND"));
     }
 
     private void existing() {
@@ -226,6 +244,6 @@ class BatteryProductDataCrudTest {
         when(memberships.findByUser_IdAndOrganization_Id(userId, orgId)).thenReturn(Optional.of(member));
     }
     private void assertStatus(int expected, org.junit.jupiter.api.function.Executable operation) {
-        assertEquals(expected, assertThrows(ResponseStatusException.class, operation).getStatusCode().value());
+        assertEquals(expected, assertThrows(BusinessException.class, operation).getError().getStatus());
     }
 }
