@@ -53,7 +53,8 @@ public class ProductItem {
         this.serialNumber = serialNumber;
     }
 
-    public void updateDetails(String serialNumber) {
+    /** Only called by the audited correction operation. */
+    public void correctSerialNumber(String serialNumber) {
         if (serialNumber == null || serialNumber.isBlank() || serialNumber.length() > 255) {
             throw new IllegalArgumentException("serialNumber must contain between 1 and 255 characters");
         }

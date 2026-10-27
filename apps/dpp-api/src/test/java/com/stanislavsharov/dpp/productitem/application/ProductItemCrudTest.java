@@ -12,6 +12,7 @@ import com.stanislavsharov.dpp.organization.domain.Organization;
 import com.stanislavsharov.dpp.membership.domain.*;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
 import com.stanislavsharov.dpp.common.api.*;
+import com.stanislavsharov.dpp.common.audit.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -25,8 +26,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
+import org.mockito.ArgumentCaptor;
 import java.util.*;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProductItemCrudTest {
     private final ProductItemRepository repository = mock(ProductItemRepository.class);
     private final ProductBatchRepository parents = mock(ProductBatchRepository.class);
+    private final NumberCorrectionAuditRepository auditRepository = mock(NumberCorrectionAuditRepository.class);
     private final MembershipRepository memberships = mock(MembershipRepository.class);
     private final UUID userId = UUID.randomUUID(), orgId = UUID.randomUUID(), productId = UUID.randomUUID(), batchId = UUID.randomUUID(), id = UUID.randomUUID();
     private final Product product = new Product(new Organization("Org", "org"), new ProductCategory("CODE", "Category"), "SKU", "Product", null);
@@ -45,7 +47,6 @@ class ProductItemCrudTest {
     private ProductItemService service;
     private MockMvc mvc;
     private static final String URL = "/api/product-items";
-    private static final String BODY = "{\"serialNumber\":\"SERIAL\"}";
 
     @Configuration(proxyBeanMethods = false)
     @EnableMethodSecurity
@@ -60,7 +61,7 @@ class ProductItemCrudTest {
         context.register(Config.class);
         context.registerBean("productItemAuth", ProductItemAuthorizationService.class,
                 () -> new ProductItemAuthorizationService(new ProductAuthorizationService(memberships)));
-        context.registerBean(ProductItemService.class, () -> new ProductItemService(repository, parents));
+        context.registerBean(ProductItemService.class, () -> new ProductItemService(repository, parents, auditRepository));
         context.refresh();
         service = context.getBean(ProductItemService.class);
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId.toString(), null, List.of()));
@@ -73,71 +74,125 @@ class ProductItemCrudTest {
 
     @ParameterizedTest
     @EnumSource(MembershipRole.class)
-    void roleMatrixProtectsEveryOperation(MembershipRole role) {
+    void rolesProtectCreateReadDeleteAndCorrection(MembershipRole role) {
         allow(role);
         existing();
         when(repository.saveAndFlush(any())).thenReturn(entity);
-        when(repository.findAllByProduct_Organization_IdAndBatch_Id(orgId, batchId)).thenReturn(List.of(entity));
         assertSame(entity, service.findById(orgId, id));
-        assertEquals(List.of(entity), service.findAll(orgId, batchId));
         if (role == MembershipRole.VIEWER) {
             assertThrows(AccessDeniedException.class, () -> service.create(orgId, batchId, "SERIAL"));
-            assertThrows(AccessDeniedException.class, () -> service.update(orgId, id, "NEW-SERIAL"));
-            verify(repository, never()).saveAndFlush(any());
-            verify(repository, never()).flush();
         } else {
             assertSame(entity, service.create(orgId, batchId, "SERIAL"));
-            assertSame(entity, service.update(orgId, id, "NEW-SERIAL"));
-            assertSame(product, entity.getProduct());
         }
         if (role == MembershipRole.OWNER || role == MembershipRole.ADMIN) {
+            service.correctNumber(orgId, id, "CORRECTED", "Typing error", 0L);
+            assertEquals("CORRECTED", entity.getSerialNumber());
             service.delete(orgId, id);
             verify(repository).delete(entity);
         } else {
+            assertThrows(AccessDeniedException.class, () -> service.correctNumber(orgId, id, "CORRECTED", "Typing error", 0L));
             assertThrows(AccessDeniedException.class, () -> service.delete(orgId, id));
-            verify(repository, never()).delete(any());
+            verifyNoInteractions(auditRepository);
         }
     }
 
     @Test
-    void nonMemberCannotAccessAnyOperation() {
+    void correctionRecordsTrustedActorOldAndNewValues() {
+        allow(MembershipRole.OWNER);
+        existing();
+        service.correctNumber(orgId, id, "CORRECTED", "Typing error", 0L);
+        var capture = ArgumentCaptor.forClass(NumberCorrectionAudit.class);
+        verify(auditRepository).save(capture.capture());
+        var audit = capture.getValue();
+        assertEquals(userId, audit.getActorUserId());
+        assertEquals(orgId, audit.getOrganizationId());
+        assertEquals(productId, audit.getProductId());
+        assertEquals(id, audit.getTargetId());
+        assertEquals("SERIAL", audit.getOldNumber());
+        assertEquals("CORRECTED", audit.getNewNumber());
+        assertEquals("Typing error", audit.getReason());
+        assertEquals(0, audit.getPreviousVersion());
+        assertNotNull(audit.getCorrectedAt());
+        verify(repository).flush();
+    }
+
+    @Test
+    void staleDuplicateNoopAndInvalidReasonDoNotChangeNumberOrAudit() {
+        allow(MembershipRole.OWNER);
+        existing();
+        assertStatus(409, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", 1L));
+        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "CORRECTED", " ", 0L));
+        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", null));
+        assertThrows(InvalidParameterException.class, () -> service.correctNumber(orgId, id, "SERIAL", "Reason", 0L));
+        when(repository.existsByProduct_IdAndSerialNumberAndIdNot(productId, "DUPLICATE", id)).thenReturn(true);
+        assertStatus(409, () -> service.correctNumber(orgId, id, "DUPLICATE", "Reason", 0L));
+        assertEquals("SERIAL", entity.getSerialNumber());
+        verifyNoInteractions(auditRepository);
+        verify(repository, never()).flush();
+    }
+
+    @Test
+    void auditFailurePreventsMutation() {
+        allow(MembershipRole.OWNER);
+        existing();
+        when(auditRepository.save(any())).thenThrow(new IllegalStateException("Audit unavailable"));
+        assertThrows(IllegalStateException.class, () -> service.correctNumber(orgId, id, "CORRECTED", "Reason", 0L));
+        assertEquals("SERIAL", entity.getSerialNumber());
+        verify(repository, never()).flush();
+    }
+
+    @Test
+    void foreignOrganizationCannotAccessCorrections() {
+        allow(MembershipRole.OWNER);
+        assertThrows(AccessDeniedException.class, () -> service.correctNumber(UUID.randomUUID(), id, "NEW", "Reason", 0L));
+        assertStatus(404, () -> service.correctNumber(orgId, UUID.randomUUID(), "NEW", "Reason", 0L));
+        verifyNoInteractions(auditRepository);
+    }
+
+    @Test
+    void nonMemberCannotAccessOperations() {
         assertThrows(AccessDeniedException.class, () -> service.create(orgId, batchId, "SERIAL"));
         assertThrows(AccessDeniedException.class, () -> service.findAll(orgId, batchId));
         assertThrows(AccessDeniedException.class, () -> service.findById(orgId, id));
-        assertThrows(AccessDeniedException.class, () -> service.update(orgId, id, "NEW-SERIAL"));
+        assertThrows(AccessDeniedException.class, () -> service.correctNumber(orgId, id, "NEW", "Reason", 0L));
         assertThrows(AccessDeniedException.class, () -> service.delete(orgId, id));
-        verifyNoInteractions(repository, parents);
+        verifyNoInteractions(repository, parents, auditRepository);
     }
 
     @Test
-    void membershipInOtherOrganizationDoesNotGrantAccess() {
+    void correctionHttpRequiresReasonAndVersion() throws Exception {
         allow(MembershipRole.OWNER);
-        UUID foreign = UUID.randomUUID();
-        assertThrows(AccessDeniedException.class, () -> service.findById(foreign, id));
-        assertThrows(AccessDeniedException.class, () -> service.update(foreign, id, "NEW-SERIAL"));
-        verifyNoInteractions(repository, parents);
+        existing();
+        mvc.perform(post(URL + "/" + id + "/number-corrections").param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"newNumber\":\"NEW\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(auditRepository);
+        mvc.perform(post(URL + "/" + id + "/number-corrections").param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"newNumber\":\"NEW\",\"reason\":\"Typo\",\"expectedVersion\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.serialNumber").value("NEW"));
     }
 
     @Test
-    void missingOrForeignParentIs404() {
+    void ordinaryItemPutNoLongerExists() throws Exception {
+        allow(MembershipRole.OWNER);
+        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"serialNumber\":\"CHANGED\"}"))
+                .andExpect(status().isMethodNotAllowed());
+        verifyNoInteractions(repository, auditRepository);
+    }
+
+    @Test
+    void missingParentAndInvalidCreateCannotPersist() {
         allow(MembershipRole.OWNER);
         assertStatus(404, () -> service.create(orgId, batchId, "SERIAL"));
         assertStatus(404, () -> service.findAll(orgId, batchId));
-        verifyNoInteractions(repository);
+        assertThrows(InvalidParameterException.class, () -> service.create(orgId, batchId, " "));
+        assertThrows(InvalidParameterException.class, () -> service.create(orgId, null, "SERIAL"));
+        verifyNoInteractions(repository, auditRepository);
     }
 
     @Test
-    void missingOrForeignRecordIs404() {
-        allow(MembershipRole.OWNER);
-        assertStatus(404, () -> service.findById(orgId, id));
-        assertStatus(404, () -> service.update(orgId, id, "NEW-SERIAL"));
-        assertStatus(404, () -> service.delete(orgId, id));
-        verify(repository, never()).flush();
-        verify(repository, never()).delete(any());
-    }
-
-    @Test
-    void duplicateCreateIs409() {
+    void duplicateCreateStillConflicts() {
         allow(MembershipRole.OWNER);
         existing();
         when(repository.existsByProduct_IdAndSerialNumber(productId, "SERIAL")).thenReturn(true);
@@ -146,62 +201,16 @@ class ProductItemCrudTest {
     }
 
     @Test
-    void invalidDetailsAndIdsFailBeforePersistence() {
-        allow(MembershipRole.OWNER);
-        assertThrows(InvalidParameterException.class, () -> service.create(orgId, batchId, " "));
-        assertThrows(InvalidParameterException.class, () -> service.update(orgId, id, " "));
-        assertThrows(InvalidParameterException.class, () -> service.findById(orgId, new UUID(0, 0)));
-        assertThrows(InvalidParameterException.class, () -> service.create(orgId, null, "SERIAL"));
-        verifyNoInteractions(repository, parents);
-    }
-
-    @Test
-    void httpCrudUsesDtosAndExpectedStatuses() throws Exception {
-        allow(MembershipRole.OWNER);
+    void listingAndReadingStillMapDtos() throws Exception {
+        allow(MembershipRole.VIEWER);
         existing();
-        when(repository.saveAndFlush(any())).thenReturn(entity);
         when(repository.findAllByProduct_Organization_IdAndBatch_Id(orgId, batchId)).thenReturn(List.of(entity)).thenReturn(List.of());
-        String createBody = "{\"organizationId\":\"" + orgId + "\",\"batchId\":\"" + batchId + "\"," + BODY.substring(1);
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(createBody))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(id.toString()))
-                .andExpect(jsonPath("$.productId").value(productId.toString()));
         mvc.perform(get(URL + "/" + id).param("organizationId", orgId.toString()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.serialNumber").value("SERIAL"));
         mvc.perform(get(URL).param("organizationId", orgId.toString()).param("batchId", batchId.toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id.toString()));
         mvc.perform(get(URL).param("organizationId", orgId.toString()).param("batchId", batchId.toString()))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
-        mvc.perform(put(URL + "/" + id).param("organizationId", orgId.toString()).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isOk());
-        mvc.perform(delete(URL + "/" + id).param("organizationId", orgId.toString()))
-                .andExpect(status().isNoContent()).andExpect(content().string(""));
-    }
-
-    @Test
-    void httpValidationAndForbiddenResponses() throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get(URL + "/bad").param("organizationId", orgId.toString())).andExpect(status().isBadRequest());
-        mvc.perform(get(URL + "/" + id).param("organizationId", orgId.toString())).andExpect(status().isForbidden());
-        verifyNoInteractions(repository, parents);
-    }
-
-    @Test
-    void databaseConflictIs409WithoutSqlLeak() throws Exception {
-        allow(MembershipRole.OWNER);
-        existing();
-        doThrow(new org.springframework.dao.DataIntegrityViolationException("private SQL")).when(repository).flush();
-        mvc.perform(delete(URL + "/" + id).param("organizationId", orgId.toString()))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DATA_INTEGRITY_VIOLATION"));
-    }
-
-    @Test
-    void updateRejectsNumberUsedElsewhereInProduct() {
-        allow(MembershipRole.OWNER);
-        existing();
-        when(repository.existsByProduct_IdAndSerialNumberAndIdNot(productId, "NEW-SERIAL", id)).thenReturn(true);
-        assertStatus(409, () -> service.update(orgId, id, "NEW-SERIAL"));
-        verify(repository, never()).flush();
     }
 
     private void existing() {

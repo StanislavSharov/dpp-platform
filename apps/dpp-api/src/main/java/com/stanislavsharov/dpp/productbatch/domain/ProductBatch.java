@@ -30,6 +30,9 @@ public class ProductBatch {
     @Column(name = "manufactured_at")
     private LocalDate manufacturedAt;
 
+    @Column(name = "production_data_finalized_at")
+    private Instant productionDataFinalizedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -54,13 +57,30 @@ public class ProductBatch {
         this.manufacturedAt = manufacturedAt;
     }
 
-    public void updateDetails(String batchNumber, LocalDate manufacturedAt) {
-        if (batchNumber == null || batchNumber.isBlank() || batchNumber.length() > 255) {
-            throw new IllegalArgumentException("batchNumber must contain between 1 and 255 characters");
+    public void updateManufacturedAt(LocalDate manufacturedAt) {
+        if (productionDataFinalizedAt != null) {
+            throw new IllegalStateException("Production data is already finalized");
         }
-        this.batchNumber = batchNumber;
         this.manufacturedAt = manufacturedAt;
     }
+
+    public void finalizeProductionData(Instant now) {
+        if (productionDataFinalizedAt != null) {
+            throw new IllegalStateException("Production data is already finalized");
+        }
+        this.productionDataFinalizedAt = Objects.requireNonNull(now, "now cannot be null");
+    }
+
+    /** Only called by the audited correction operation, never by ordinary update. */
+    public void correctBatchNumber(String newNumber) {
+        Objects.requireNonNull(newNumber, "batchNumber cannot be null");
+        if (newNumber.isBlank() || newNumber.length() > 255) {
+            throw new IllegalArgumentException("batchNumber must contain between 1 and 255 characters");
+        }
+        this.batchNumber = newNumber;
+    }
+
+    public Instant getProductionDataFinalizedAt() { return productionDataFinalizedAt; }
 
     public UUID getId() {
         return id;

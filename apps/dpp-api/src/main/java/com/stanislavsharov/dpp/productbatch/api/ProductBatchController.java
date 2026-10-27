@@ -3,6 +3,7 @@ package com.stanislavsharov.dpp.productbatch.api;
 import com.stanislavsharov.dpp.productbatch.api.dto.*;
 import com.stanislavsharov.dpp.productbatch.application.ProductBatchService;
 import jakarta.validation.Valid;
+import com.stanislavsharov.dpp.common.api.NumberCorrectionRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -39,7 +40,7 @@ public class ProductBatchController {
     @PutMapping("/{id}")
     public ResponseEntity<ProductBatchResponse> update(@RequestParam UUID organizationId, @PathVariable UUID id,
                                                @Valid @RequestBody UpdateProductBatchRequest request) {
-        return ResponseEntity.ok(mapper.toResponse(service.update(organizationId, id, request.batchNumber(), request.manufacturedAt())));
+        return ResponseEntity.ok(mapper.toResponse(service.update(organizationId, id, request.manufacturedAt())));
     }
 
     @DeleteMapping("/{id}")
@@ -47,4 +48,17 @@ public class ProductBatchController {
         service.delete(organizationId, id);
         return ResponseEntity.noContent().build();
     }
+    @PostMapping("/{id}/number-corrections")
+    public ResponseEntity<ProductBatchResponse> correctNumber(@RequestParam UUID organizationId, @PathVariable UUID id,
+                                                       @Valid @RequestBody NumberCorrectionRequest request) {
+        return ResponseEntity.ok(mapper.toResponse(service.correctNumber(organizationId, id,
+                request.newNumber(), request.reason(), request.expectedVersion())));
+    }
+
+    @PostMapping("/{id}/finalize-production-data")
+    public ResponseEntity<ProductBatchResponse> finalizeProductionData(@RequestParam UUID organizationId, @PathVariable UUID id,
+                                                                       @Valid @RequestBody FinalizeProductBatchRequest request) {
+        return ResponseEntity.ok(mapper.toResponse(service.finalizeProductionData(organizationId, id, request.expectedVersion())));
+    }
+
 }

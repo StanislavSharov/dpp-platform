@@ -3,6 +3,7 @@ package com.stanislavsharov.dpp.productitem.api;
 import com.stanislavsharov.dpp.productitem.api.dto.*;
 import com.stanislavsharov.dpp.productitem.application.ProductItemService;
 import jakarta.validation.Valid;
+import com.stanislavsharov.dpp.common.api.NumberCorrectionRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -36,15 +37,16 @@ public class ProductItemController {
         return ResponseEntity.ok(mapper.toResponse(service.findById(organizationId, id)));
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<ProductItemResponse> update(@RequestParam UUID organizationId, @PathVariable UUID id,
-                                               @Valid @RequestBody UpdateProductItemRequest request) {
-        return ResponseEntity.ok(mapper.toResponse(service.update(organizationId, id, request.serialNumber())));
-    }
-
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@RequestParam UUID organizationId, @PathVariable UUID id) {
         service.delete(organizationId, id);
         return ResponseEntity.noContent().build();
     }
+    @PostMapping("/{id}/number-corrections")
+    public ResponseEntity<ProductItemResponse> correctNumber(@RequestParam UUID organizationId, @PathVariable UUID id,
+                                                       @Valid @RequestBody NumberCorrectionRequest request) {
+        return ResponseEntity.ok(mapper.toResponse(service.correctNumber(organizationId, id,
+                request.newNumber(), request.reason(), request.expectedVersion())));
+    }
+
 }
