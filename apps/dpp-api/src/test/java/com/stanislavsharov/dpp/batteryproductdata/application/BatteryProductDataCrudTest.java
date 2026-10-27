@@ -38,7 +38,7 @@ class BatteryProductDataCrudTest {
     private final ProductRepository parents = mock(ProductRepository.class);
     private final MembershipRepository memberships = mock(MembershipRepository.class);
     private final UUID userId = UUID.randomUUID(), orgId = UUID.randomUUID(), productId = UUID.randomUUID(), batchId = UUID.randomUUID(), id = UUID.randomUUID();
-    private final Product product = new Product(new Organization("Org", "org"), new ProductCategory("CODE", "Category"), "SKU", "Product", null);
+    private final Product product = new Product(new Organization("Org", "org"), new ProductCategory("BATTERY", "Battery"), "SKU", "Product", null);
     private final ProductBatch batch = new ProductBatch(product, "BATCH", null);
     private final BatteryProductData entity = new BatteryProductData(product, "LFP", new BigDecimal("3.2"), new BigDecimal("10"), new BigDecimal("32"));
     private AnnotationConfigApplicationContext context;
@@ -134,6 +134,20 @@ class BatteryProductDataCrudTest {
         assertStatus(404, () -> service.delete(orgId, id));
         verify(repository, never()).flush();
         verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void nonBatteryProductCannotHaveBatteryData() {
+        allow(MembershipRole.OWNER);
+        Product otherProduct = new Product(new Organization("Org", "org"),
+                new ProductCategory("TEXTILE", "Textile"), "OTHER", "Other product", null);
+        when(parents.findByOrganization_IdAndId(orgId, productId)).thenReturn(Optional.of(otherProduct));
+
+        InvalidParameterException exception = assertThrows(InvalidParameterException.class,
+                () -> service.create(orgId, productId, "LFP", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE));
+
+        assertEquals("Battery data can only be created for BATTERY products", exception.getMessage());
+        verifyNoInteractions(repository);
     }
 
     @Test
