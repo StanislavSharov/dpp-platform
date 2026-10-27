@@ -1,4 +1,24 @@
 package com.stanislavsharov.dpp.passport.persistence;
 
-public interface PassportRepository {
+import com.stanislavsharov.dpp.passport.domain.Passport;
+import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface PassportRepository extends JpaRepository <Passport, UUID> {
+    Optional<Passport> findByProduct_Organization_IdAndId(UUID organizationId, UUID id);
+    Optional<Passport> findByProduct_Organization_IdAndProduct_Id(UUID organizationId, UUID productId);
+    List<Passport> findAllByProduct_Organization_Id(UUID organizationId);
+    boolean existsByProduct_Id(UUID productId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Passport p where p.id = :id")
+    Optional<Passport> findByIdForUpdate(@Param("id") UUID id);
+
 }

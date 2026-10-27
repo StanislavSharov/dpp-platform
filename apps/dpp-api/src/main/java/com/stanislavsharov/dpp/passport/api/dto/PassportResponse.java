@@ -1,4 +1,9 @@
 package com.stanislavsharov.dpp.passport.api.dto;
 
-public record PassportResponse() {
-}
+import java.time.Instant;
+import java.util.UUID;
+import com.stanislavsharov.dpp.passport.domain.PassportStatus;
+
+public record PassportResponse(
+        UUID id, UUID productId, PassportStatus status, Instant createdAt, Instant updatedAt, long version
+) {}
