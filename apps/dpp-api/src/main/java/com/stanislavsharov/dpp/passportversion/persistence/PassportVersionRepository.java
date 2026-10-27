@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PassportVersionRepository extends JpaRepository<PassportVersion, UUID> {
+    boolean existsByPassport_Id(UUID passportId);
+
     Optional<PassportVersion> findByPassport_Product_Organization_IdAndId(UUID organizationId, UUID id);
 
     List<PassportVersion> findAllByPassport_Product_Organization_IdAndPassport_IdOrderByVersionNumberDesc(

@@ -4,6 +4,15 @@ import com.stanislavsharov.dpp.membership.domain.Membership;
 import com.stanislavsharov.dpp.membership.domain.MembershipRole;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
 import com.stanislavsharov.dpp.passport.domain.Passport;
+import com.stanislavsharov.dpp.passport.domain.PassportStatus;
+import com.stanislavsharov.dpp.passportversion.persistence.PassportVersionRepository;
+import com.stanislavsharov.dpp.passport.api.PassportController;
+import com.stanislavsharov.dpp.passport.api.PassportMapper;
+import com.stanislavsharov.dpp.common.api.GlobalExceptionHandler;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.util.ReflectionTestUtils;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.stanislavsharov.dpp.passport.persistence.PassportRepository;
 import com.stanislavsharov.dpp.product.application.ProductAuthorizationService;
 import com.stanislavsharov.dpp.product.domain.Product;
@@ -25,6 +34,7 @@ import static org.mockito.Mockito.*;
 class PassportServiceAuthorizationTest {
     private final PassportRepository repository = mock(PassportRepository.class);
     private final ProductRepository products = mock(ProductRepository.class);
+    private final PassportVersionRepository versions = mock(PassportVersionRepository.class);
     private final MembershipRepository memberships = mock(MembershipRepository.class);
     private final UUID userId = UUID.randomUUID(), organizationId = UUID.randomUUID(),
             productId = UUID.randomUUID(), id = UUID.randomUUID();
@@ -41,7 +51,7 @@ class PassportServiceAuthorizationTest {
         context.register(Config.class);
         context.registerBean("passportAuth", PassportAuthorizationService.class,
                 () -> new PassportAuthorizationService(new ProductAuthorizationService(memberships)));
-        context.registerBean(PassportService.class, () -> new PassportService(repository, products));
+        context.registerBean(PassportService.class, () -> new PassportService(repository, products, versions));
         context.refresh();
         service = context.getBean(PassportService.class);
         SecurityContextHolder.getContext().setAuthentication(
@@ -65,6 +75,7 @@ class PassportServiceAuthorizationTest {
         Passport passport = new Passport(product);
         when(products.findByOrganization_IdAndId(organizationId, productId)).thenReturn(Optional.of(product));
         when(repository.findByProduct_Organization_IdAndId(organizationId, id)).thenReturn(Optional.of(passport));
+        when(repository.findByOrganizationIdAndIdForUpdate(organizationId, id)).thenReturn(Optional.of(passport));
         when(repository.findByProduct_Organization_IdAndProduct_Id(organizationId, productId)).thenReturn(Optional.of(passport));
         when(repository.findAllByProduct_Organization_Id(organizationId)).thenReturn(List.of(passport));
         when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -96,6 +107,46 @@ class PassportServiceAuthorizationTest {
         assertThrows(AccessDeniedException.class, () -> service.findByProductId(organizationId, productId));
         assertThrows(AccessDeniedException.class, () -> service.findAll(organizationId));
         assertThrows(AccessDeniedException.class, () -> service.delete(organizationId, id));
-        verifyNoInteractions(repository, products);
+        verifyNoInteractions(repository, products, versions);
+    }
+
+    @ParameterizedTest
+    @EnumSource(PassportStatus.class)
+    void deletionRespectsStatusAndVersionHistory(PassportStatus passportStatus) throws Exception {
+        Membership member = mock(Membership.class);
+        when(member.getRole()).thenReturn(MembershipRole.OWNER);
+        when(memberships.findByUser_IdAndOrganization_Id(userId, organizationId)).thenReturn(Optional.of(member));
+        Passport passport = new Passport(mock(Product.class));
+        ReflectionTestUtils.setField(passport, "status", passportStatus);
+        when(repository.findByOrganizationIdAndIdForUpdate(organizationId, id)).thenReturn(Optional.of(passport));
+        var mvc = MockMvcBuilders.standaloneSetup(new PassportController(service, new PassportMapper()))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        mvc.perform(delete("/api/passports/{id}", id).param("organizationId", organizationId.toString()))
+                .andExpect(passportStatus == PassportStatus.DRAFT ? status().isNoContent() : status().isConflict());
+        if (passportStatus == PassportStatus.DRAFT) {
+            verify(repository).delete(passport);
+            verify(repository).flush();
+            clearInvocations(repository);
+            when(versions.existsByPassport_Id(id)).thenReturn(true);
+            mvc.perform(delete("/api/passports/{id}", id).param("organizationId", organizationId.toString()))
+                    .andExpect(status().isConflict());
+        }
+        verify(repository, never()).delete(any());
+        verify(repository, never()).flush();
+    }
+
+    @Test
+    void missingOrForeignPassportAndNonMemberHaveExpectedHttpStatus() throws Exception {
+        Membership member = mock(Membership.class);
+        when(member.getRole()).thenReturn(MembershipRole.OWNER);
+        when(memberships.findByUser_IdAndOrganization_Id(userId, organizationId)).thenReturn(Optional.of(member));
+        var mvc = MockMvcBuilders.standaloneSetup(new PassportController(service, new PassportMapper()))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        mvc.perform(delete("/api/passports/{id}", id).param("organizationId", organizationId.toString()))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/passports/{id}", id).param("organizationId", UUID.randomUUID().toString()))
+                .andExpect(status().isForbidden());
+        verify(repository, never()).delete(any());
+        verifyNoInteractions(versions);
     }
 }

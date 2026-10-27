@@ -2,6 +2,8 @@ package com.stanislavsharov.dpp.passport.application;
 
 
 import com.stanislavsharov.dpp.passport.domain.Passport;
+import com.stanislavsharov.dpp.passport.domain.PassportStatus;
+import com.stanislavsharov.dpp.passportversion.persistence.PassportVersionRepository;
 import com.stanislavsharov.dpp.passport.persistence.PassportRepository;
 import com.stanislavsharov.dpp.product.domain.Product;
 import com.stanislavsharov.dpp.product.persistence.ProductRepository;
@@ -22,11 +24,14 @@ public class PassportService {
 
     private final PassportRepository passportRepository;
     private final ProductRepository productRepository;
+    private final PassportVersionRepository passportVersionRepository;
 
 
-    public PassportService(PassportRepository passportRepository, ProductRepository productRepository) {
+    public PassportService(PassportRepository passportRepository, ProductRepository productRepository,
+                           PassportVersionRepository passportVersionRepository) {
         this.passportRepository = passportRepository;
         this.productRepository = productRepository;
+        this.passportVersionRepository = passportVersionRepository;
     }
 
     @PreAuthorize("@passportAuth.canCreate(#organizationId, authentication)")
@@ -78,8 +83,14 @@ public class PassportService {
     public void delete(UUID organizationId, UUID id) {
         requireId(organizationId, "organizationId");
         requireId(id, "id");
-        Passport passport = passportRepository.findByProduct_Organization_IdAndId(organizationId, id)
+        Passport passport = passportRepository.findByOrganizationIdAndIdForUpdate(organizationId, id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Passport not found"));
+        if (passport.getStatus() != PassportStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only DRAFT passports can be deleted");
+        }
+        if (passportVersionRepository.existsByPassport_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Passport has versions and cannot be deleted");
+        }
         passportRepository.delete(passport);
         passportRepository.flush();
     }
