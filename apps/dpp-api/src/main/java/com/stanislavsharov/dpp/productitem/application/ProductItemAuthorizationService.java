@@ -21,11 +21,11 @@ public class ProductItemAuthorizationService {
         return productAuthorization.canCreate(organizationId, authentication);
     }
 
-    public boolean canDelete(UUID organizationId, Authentication authentication) {
-        return productAuthorization.canDelete(organizationId, authentication);
+    public boolean canUpdate(UUID organizationId, Authentication authentication) {
+        return productAuthorization.canUpdate(organizationId, authentication);
     }
 
-    public boolean canCorrectNumber(UUID organizationId, Authentication authentication) {
+    public boolean canDelete(UUID organizationId, Authentication authentication) {
         return productAuthorization.canDelete(organizationId, authentication);
     }
 

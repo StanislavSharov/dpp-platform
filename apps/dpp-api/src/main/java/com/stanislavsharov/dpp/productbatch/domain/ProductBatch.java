@@ -3,8 +3,6 @@ package com.stanislavsharov.dpp.productbatch.domain;
 import com.stanislavsharov.dpp.product.domain.Product;
 import java.time.LocalDate;
 import jakarta.persistence.*;
-import com.stanislavsharov.dpp.common.domain.BusinessException;
-import com.stanislavsharov.dpp.common.domain.BusinessError;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -32,9 +30,6 @@ public class ProductBatch {
     @Column(name = "manufactured_at")
     private LocalDate manufacturedAt;
 
-    @Column(name = "production_data_finalized_at")
-    private Instant productionDataFinalizedAt;
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -59,30 +54,13 @@ public class ProductBatch {
         this.manufacturedAt = manufacturedAt;
     }
 
-    public void updateManufacturedAt(LocalDate manufacturedAt) {
-        if (productionDataFinalizedAt != null) {
-            throw new BusinessException(BusinessError.PRODUCTION_DATA_FINALIZED);
-        }
-        this.manufacturedAt = manufacturedAt;
-    }
-
-    public void finalizeProductionData(Instant now) {
-        if (productionDataFinalizedAt != null) {
-            throw new BusinessException(BusinessError.PRODUCTION_DATA_FINALIZED);
-        }
-        this.productionDataFinalizedAt = Objects.requireNonNull(now, "now cannot be null");
-    }
-
-    /** Only called by the audited correction operation, never by ordinary update. */
-    public void correctBatchNumber(String newNumber) {
-        Objects.requireNonNull(newNumber, "batchNumber cannot be null");
-        if (newNumber.isBlank() || newNumber.length() > 255) {
+    public void updateDetails(String batchNumber, LocalDate manufacturedAt) {
+        if (batchNumber == null || batchNumber.isBlank() || batchNumber.length() > 255) {
             throw new IllegalArgumentException("batchNumber must contain between 1 and 255 characters");
         }
-        this.batchNumber = newNumber;
+        this.batchNumber = batchNumber;
+        this.manufacturedAt = manufacturedAt;
     }
-
-    public Instant getProductionDataFinalizedAt() { return productionDataFinalizedAt; }
 
     public UUID getId() {
         return id;

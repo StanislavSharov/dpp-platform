@@ -9,7 +9,6 @@ public record ProductBatchResponse(
         UUID productId,
         String batchNumber,
         LocalDate manufacturedAt,
-        Instant productionDataFinalizedAt,
         Instant createdAt,
         Instant updatedAt,
         long version

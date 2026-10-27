@@ -29,12 +29,4 @@ public class ProductBatchAuthorizationService {
         return productAuthorization.canDelete(organizationId, authentication);
     }
 
-    public boolean canCorrectNumber(UUID organizationId, Authentication authentication) {
-        return productAuthorization.canDelete(organizationId, authentication);
-    }
-
-    public boolean canFinalize(UUID organizationId, Authentication authentication) {
-        return productAuthorization.canDelete(organizationId, authentication);
-    }
-
 }

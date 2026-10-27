@@ -5,14 +5,11 @@ import com.stanislavsharov.dpp.productitem.domain.ProductItem;
 import com.stanislavsharov.dpp.productitem.persistance.ProductItemRepository;
 import com.stanislavsharov.dpp.productbatch.domain.ProductBatch;
 import com.stanislavsharov.dpp.productbatch.persistence.ProductBatchRepository;
-import com.stanislavsharov.dpp.common.domain.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.stanislavsharov.dpp.common.audit.NumberCorrectionAudit;
-import com.stanislavsharov.dpp.common.audit.NumberCorrectionAuditRepository;
-import org.springframework.security.core.context.SecurityContextHolder;
-import java.time.Instant;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.UUID;
 import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
@@ -21,12 +18,10 @@ import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 public class ProductItemService {
     private final ProductItemRepository repository;
     private final ProductBatchRepository parents;
-    private final NumberCorrectionAuditRepository auditRepository;
 
-    public ProductItemService(ProductItemRepository repository, ProductBatchRepository parents, NumberCorrectionAuditRepository auditRepository) {
+    public ProductItemService(ProductItemRepository repository, ProductBatchRepository parents) {
         this.repository = repository;
         this.parents = parents;
-        this.auditRepository = auditRepository;
     }
 
     @PreAuthorize("@productItemAuth.canCreate(#organizationId, authentication)")
@@ -37,7 +32,7 @@ public class ProductItemService {
         validateDetails(serialNumber);
         ProductBatch parent = findParent(organizationId, batchId);
         if (repository.existsByProduct_IdAndSerialNumber(parent.getProduct().getId(), serialNumber)) {
-            throw new BusinessException(BusinessError.SERIAL_NUMBER_ALREADY_EXISTS);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "ProductItem already exists for this product");
         }
         return repository.saveAndFlush(new ProductItem(parent, serialNumber));
     }
@@ -57,20 +52,17 @@ public class ProductItemService {
         return findRequired(organizationId, id);
     }
 
-    @PreAuthorize("@productItemAuth.canCorrectNumber(#organizationId, authentication)")
+    @PreAuthorize("@productItemAuth.canUpdate(#organizationId, authentication)")
     @Transactional
-    public ProductItem correctNumber(UUID organizationId, UUID id, String newNumber, String reason, Long expectedVersion) {
-        NumberCorrection correction = new NumberCorrection(newNumber, reason, expectedVersion);
+    public ProductItem update(UUID organizationId, UUID id, String serialNumber) {
+        requireId(organizationId, "organizationId");
+        requireId(id, "id");
+        validateDetails(serialNumber);
         ProductItem entity = findRequired(organizationId, id);
-        String oldNumber = entity.getSerialNumber();
-        correction.checkAgainst(oldNumber, entity.getVersion());
-        if (repository.existsByProduct_IdAndSerialNumberAndIdNot(entity.getProduct().getId(), newNumber, id)) {
-            throw new BusinessException(BusinessError.SERIAL_NUMBER_ALREADY_EXISTS);
+        if (repository.existsByProduct_IdAndSerialNumberAndIdNot(entity.getProduct().getId(), serialNumber, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Number already exists for this product");
         }
-        UUID actorId = UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
-        auditRepository.save(new NumberCorrectionAudit(NumberCorrectionAudit.TargetType.PRODUCT_ITEM,
-                id, organizationId, entity.getProduct().getId(), actorId, oldNumber, newNumber, reason, entity.getVersion()));
-        entity.correctSerialNumber(newNumber);
+        entity.updateDetails(serialNumber);
         repository.flush();
         return entity;
     }
@@ -86,12 +78,12 @@ public class ProductItemService {
         requireId(organizationId, "organizationId");
         requireId(id, "id");
         return repository.findByProduct_Organization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new BusinessException(BusinessError.PRODUCT_ITEM_NOT_FOUND));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "ProductItem not found"));
     }
 
     private ProductBatch findParent(UUID organizationId, UUID id) {
         return parents.findByProduct_Organization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new BusinessException(BusinessError.PRODUCT_BATCH_NOT_FOUND));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "ProductBatch not found"));
     }
 
     private void validateDetails(String serialNumber) {

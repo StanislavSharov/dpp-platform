@@ -1,9 +1,9 @@
 package com.stanislavsharov.dpp.productbatch.api.dto;
 
-import com.stanislavsharov.dpp.common.api.StrictRequest;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
-public record UpdateProductBatchRequest(LocalDate manufacturedAt,
-                                       @NotNull @PositiveOrZero Long expectedVersion) implements StrictRequest {}
+public record UpdateProductBatchRequest(
+        @NotBlank @Size(max = 255) String batchNumber,
+        LocalDate manufacturedAt
+) {}

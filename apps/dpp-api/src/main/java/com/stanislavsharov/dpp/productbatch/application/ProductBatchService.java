@@ -5,14 +5,11 @@ import com.stanislavsharov.dpp.productbatch.domain.ProductBatch;
 import com.stanislavsharov.dpp.productbatch.persistence.ProductBatchRepository;
 import com.stanislavsharov.dpp.product.domain.Product;
 import com.stanislavsharov.dpp.product.persistence.ProductRepository;
-import com.stanislavsharov.dpp.common.domain.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.stanislavsharov.dpp.common.audit.NumberCorrectionAudit;
-import com.stanislavsharov.dpp.common.audit.NumberCorrectionAuditRepository;
-import org.springframework.security.core.context.SecurityContextHolder;
-import java.time.Instant;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.UUID;
 import java.time.LocalDate;
@@ -22,12 +19,10 @@ import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 public class ProductBatchService {
     private final ProductBatchRepository repository;
     private final ProductRepository parents;
-    private final NumberCorrectionAuditRepository auditRepository;
 
-    public ProductBatchService(ProductBatchRepository repository, ProductRepository parents, NumberCorrectionAuditRepository auditRepository) {
+    public ProductBatchService(ProductBatchRepository repository, ProductRepository parents) {
         this.repository = repository;
         this.parents = parents;
-        this.auditRepository = auditRepository;
     }
 
     @PreAuthorize("@productBatchAuth.canCreate(#organizationId, authentication)")
@@ -35,10 +30,10 @@ public class ProductBatchService {
     public ProductBatch create(UUID organizationId, UUID productId, String batchNumber, LocalDate manufacturedAt) {
         requireId(organizationId, "organizationId");
         requireId(productId, "productId");
-        validateBatchNumber(batchNumber);
+        validateDetails(batchNumber, manufacturedAt);
         Product parent = findParent(organizationId, productId);
         if (repository.existsByProduct_IdAndBatchNumber(parent.getId(), batchNumber)) {
-            throw new BusinessException(BusinessError.BATCH_NUMBER_ALREADY_EXISTS);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "ProductBatch already exists for this product");
         }
         return repository.saveAndFlush(new ProductBatch(parent, batchNumber, manufacturedAt));
     }
@@ -60,39 +55,15 @@ public class ProductBatchService {
 
     @PreAuthorize("@productBatchAuth.canUpdate(#organizationId, authentication)")
     @Transactional
-    public ProductBatch update(UUID organizationId, UUID id, LocalDate manufacturedAt, Long expectedVersion) {
-        ExpectedVersion.requireValid(expectedVersion);
+    public ProductBatch update(UUID organizationId, UUID id, String batchNumber, LocalDate manufacturedAt) {
+        requireId(organizationId, "organizationId");
+        requireId(id, "id");
+        validateDetails(batchNumber, manufacturedAt);
         ProductBatch entity = findRequired(organizationId, id);
-        ExpectedVersion.check(entity.getVersion(), expectedVersion);
-        entity.updateManufacturedAt(manufacturedAt);
-        repository.flush();
-        return entity;
-    }
-
-    @PreAuthorize("@productBatchAuth.canFinalize(#organizationId, authentication)")
-    @Transactional
-    public ProductBatch finalizeProductionData(UUID organizationId, UUID id, Long expectedVersion) {
-        ProductBatch entity = findRequired(organizationId, id);
-        ExpectedVersion.check(entity.getVersion(), expectedVersion);
-        entity.finalizeProductionData(Instant.now());
-        repository.flush();
-        return entity;
-    }
-
-    @PreAuthorize("@productBatchAuth.canCorrectNumber(#organizationId, authentication)")
-    @Transactional
-    public ProductBatch correctNumber(UUID organizationId, UUID id, String newNumber, String reason, Long expectedVersion) {
-        NumberCorrection correction = new NumberCorrection(newNumber, reason, expectedVersion);
-        ProductBatch entity = findRequired(organizationId, id);
-        String oldNumber = entity.getBatchNumber();
-        correction.checkAgainst(oldNumber, entity.getVersion());
-        if (repository.existsByProduct_IdAndBatchNumberAndIdNot(entity.getProduct().getId(), newNumber, id)) {
-            throw new BusinessException(BusinessError.BATCH_NUMBER_ALREADY_EXISTS);
+        if (repository.existsByProduct_IdAndBatchNumberAndIdNot(entity.getProduct().getId(), batchNumber, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Number already exists for this product");
         }
-        UUID actorId = UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
-        auditRepository.save(new NumberCorrectionAudit(NumberCorrectionAudit.TargetType.PRODUCT_BATCH,
-                id, organizationId, entity.getProduct().getId(), actorId, oldNumber, newNumber, reason, entity.getVersion()));
-        entity.correctBatchNumber(newNumber);
+        entity.updateDetails(batchNumber, manufacturedAt);
         repository.flush();
         return entity;
     }
@@ -108,15 +79,15 @@ public class ProductBatchService {
         requireId(organizationId, "organizationId");
         requireId(id, "id");
         return repository.findByProduct_Organization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new BusinessException(BusinessError.PRODUCT_BATCH_NOT_FOUND));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "ProductBatch not found"));
     }
 
     private Product findParent(UUID organizationId, UUID id) {
         return parents.findByOrganization_IdAndId(organizationId, id)
-                .orElseThrow(() -> new BusinessException(BusinessError.PRODUCT_NOT_FOUND));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
     }
 
-    private void validateBatchNumber(String batchNumber) {
+    private void validateDetails(String batchNumber, LocalDate manufacturedAt) {
         if (batchNumber == null || batchNumber.isBlank() || batchNumber.length() > 255) {
             throw new InvalidParameterException("batchNumber must contain between 1 and 255 characters");
         }

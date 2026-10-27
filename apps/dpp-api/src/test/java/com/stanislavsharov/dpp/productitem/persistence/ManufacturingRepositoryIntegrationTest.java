@@ -118,7 +118,8 @@ class ManufacturingRepositoryIntegrationTest {
         BatteryProductData data = batteries.saveAndFlush(battery(product));
         ProductItem item = items.saveAndFlush(new ProductItem(firstBatch, "SERIAL"));
         data.updateDetails("NMC", new BigDecimal("3.7"), BigDecimal.TEN, new BigDecimal("37"));
-        firstBatch.updateManufacturedAt(LocalDate.of(2026, 2, 1));
+        firstBatch.updateDetails("RENAMED", LocalDate.of(2026, 2, 1));
+        item.updateDetails("NEW-SERIAL");
         em.flush();
         em.clear();
         var loadedData = batteries.findById(data.getId()).orElseThrow();
@@ -126,12 +127,12 @@ class ManufacturingRepositoryIntegrationTest {
         var loadedItem = items.findById(item.getId()).orElseThrow();
         assertEquals("NMC", loadedData.getChemistry());
         assertEquals(0, new BigDecimal("3.7").compareTo(loadedData.getNominalVoltage()));
-        assertEquals("B1", loadedBatch.getBatchNumber());
+        assertEquals("RENAMED", loadedBatch.getBatchNumber());
         assertEquals(LocalDate.of(2026, 2, 1), loadedBatch.getManufacturedAt());
-        assertEquals("SERIAL", loadedItem.getSerialNumber());
+        assertEquals("NEW-SERIAL", loadedItem.getSerialNumber());
         assertEquals(1, loadedData.getVersion());
         assertEquals(1, loadedBatch.getVersion());
-        assertEquals(0, loadedItem.getVersion());
+        assertEquals(1, loadedItem.getVersion());
         assertNotNull(loadedData.getCreatedAt());
         assertNotNull(loadedBatch.getUpdatedAt());
         assertNotNull(loadedItem.getCreatedAt());
