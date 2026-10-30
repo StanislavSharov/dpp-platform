@@ -1,4 +1,3 @@
 package com.stanislavsharov.dpp.common.jsonschema;
 
-public class ValidationError {
-}
+public record ValidationError (String path, String keyword , String message) {}
