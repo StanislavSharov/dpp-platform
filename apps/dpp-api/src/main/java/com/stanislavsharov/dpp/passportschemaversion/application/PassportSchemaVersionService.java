@@ -1,5 +1,6 @@
 package com.stanislavsharov.dpp.passportschemaversion.application;
 
+import com.stanislavsharov.dpp.common.jsonschema.JsonSchemaValidator;
 import com.stanislavsharov.dpp.passportschema.domain.PassportSchema;
 import com.stanislavsharov.dpp.passportschemaversion.domain.PassportSchemaVersion;
 import com.stanislavsharov.dpp.passportschemaversion.persistence.PassportSchemaVersionRepository;
@@ -19,10 +20,15 @@ import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 public class PassportSchemaVersionService {
     private final PassportSchemaVersionRepository repository;
     private final PassportSchemaRepository schemas;
+    private final JsonSchemaValidator jsonSchemaValidator;
 
-    public PassportSchemaVersionService(PassportSchemaVersionRepository repository, PassportSchemaRepository schemas) {
+
+    public PassportSchemaVersionService(PassportSchemaVersionRepository repository,
+                                        PassportSchemaRepository schemas,
+                                        JsonSchemaValidator jsonSchemaValidator) {
         this.repository = repository;
         this.schemas = schemas;
+        this.jsonSchemaValidator = jsonSchemaValidator;
     }
 
     @PreAuthorize("@passportSchemaVersionAuth.canCreate(authentication)")
@@ -32,6 +38,9 @@ public class PassportSchemaVersionService {
         if (definition == null) {
             throw new InvalidParameterException("definition cannot be null");
         }
+
+        jsonSchemaValidator.validateDefinition(definition);
+
         PassportSchema schema = schemas.findByIdForUpdate(schemaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Passport schema not found"));
         int latest = repository.findMaxVersionNumber(schemaId);
