@@ -1,11 +1,10 @@
 package com.stanislavsharov.dpp.common.jsonschema;
 
-import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.*;
 import com.networknt.schema.Error;
 import com.networknt.schema.dialect.Dialects;
 
+import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,7 +23,29 @@ public class JsonSchemaValidator {
         this.mapper = mapper;
     }
 
-    public
+    public void validateDefinition (Map<String, Object> definition) {
+        if (definition == null) {
+            throw new InvalidParameterException(
+                    "Schema definition cannot be null"
+            );
+        }
+
+        Schema metaSchema = registry.getSchema(
+                SchemaLocation.of(Dialects.getDraft202012().getId())
+        );
+
+        String definitionJson = mapper.writeValueAsString(definition);
+        List<Error> errors =
+                metaSchema.validate(definitionJson, InputFormat.JSON);
+
+        if (!errors.isEmpty()) {
+            Error firstError = errors.get(0);
+
+            throw new InvalidParameterException(
+                    "Invalid JSON Schema: " + firstError.getMessage()
+            );
+        }
+    }
 
     public ValidationResult validateData (Map<String, Object> definition, Map<String, Object> data) {
 
