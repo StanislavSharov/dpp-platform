@@ -50,7 +50,7 @@ public class JsonSchemaValidator {
     public ValidationResult validateData (Map<String, Object> definition, Map<String, Object> data) {
 
         if (definition == null || data == null) {
-            throw new IllegalArgumentException(
+            throw new InvalidParameterException(
                     "Schema and data cannot be null"
             );
         }
