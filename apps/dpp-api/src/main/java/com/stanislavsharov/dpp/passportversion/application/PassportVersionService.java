@@ -4,6 +4,7 @@ import com.stanislavsharov.dpp.common.jsonschema.JsonSchemaValidator;
 import com.stanislavsharov.dpp.passport.domain.Passport;
 import com.stanislavsharov.dpp.passport.persistence.PassportRepository;
 import com.stanislavsharov.dpp.passportversion.domain.PassportVersion;
+import com.stanislavsharov.dpp.passportversion.domain.PassportDataInvalidException;
 import com.stanislavsharov.dpp.passportversion.persistence.PassportVersionRepository;
 import com.stanislavsharov.dpp.passportschemaversion.persistence.PassportSchemaVersionRepository;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,10 @@ public class PassportVersionService {
             snapshot = new PassportVersion(passport, schemaVersion, latest + 1, data);
         } catch (IllegalArgumentException exception) {
             throw new InvalidParameterException(exception.getMessage());
+        }
+        ValidationResult result = jsonSchemaValidator.validateData(schemaVersion.getDefinition(), snapshot.getData());
+        if (!result.valid()) {
+            throw new PassportDataInvalidException(result.errors());
         }
         return repository.saveAndFlush(snapshot);
     }

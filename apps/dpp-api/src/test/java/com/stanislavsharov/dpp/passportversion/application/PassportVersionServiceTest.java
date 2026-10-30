@@ -23,7 +23,8 @@ class PassportVersionServiceTest {
     private final PassportVersionRepository repository = mock(PassportVersionRepository.class);
     private final PassportRepository passports = mock(PassportRepository.class);
     private final PassportSchemaVersionRepository schemaVersions = mock(PassportSchemaVersionRepository.class);
-    private final PassportVersionService service = new PassportVersionService(repository, passports, schemaVersions);
+    private final PassportVersionService service = new PassportVersionService(repository, passports, schemaVersions,
+            new com.stanislavsharov.dpp.common.jsonschema.JsonSchemaValidator(tools.jackson.databind.json.JsonMapper.builder().build()));
     private final UUID organizationId = UUID.randomUUID(), passportId = UUID.randomUUID(), schemaVersionId = UUID.randomUUID();
 
     @Test

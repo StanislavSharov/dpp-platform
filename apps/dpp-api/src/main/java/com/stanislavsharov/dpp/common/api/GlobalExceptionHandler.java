@@ -29,6 +29,18 @@ import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(com.stanislavsharov.dpp.passportversion.domain.PassportDataInvalidException.class)
+    public ResponseEntity<Map<String, Object>> handlePassportDataInvalid(
+            com.stanislavsharov.dpp.passportversion.domain.PassportDataInvalidException exception) {
+        return ResponseEntity.status(422).body(Map.of(
+                "code", "PASSPORT_DATA_INVALID", "valid", false, "errors", exception.getErrors()));
+    }
+
+    @ExceptionHandler(com.stanislavsharov.dpp.passportdraft.domain.PassportDraftNotFoundException.class)
+    public ResponseEntity<ApiError> handlePassportDraftNotFound(
+            com.stanislavsharov.dpp.passportdraft.domain.PassportDraftNotFoundException exception) {
+        return error(HttpStatus.NOT_FOUND, "PASSPORT_DRAFT_NOT_FOUND", exception.getMessage());
+    }
 
     @ExceptionHandler(com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException.class)
     public ResponseEntity<ApiError> handleInvalidVerificationToken(

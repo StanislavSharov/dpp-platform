@@ -2,6 +2,7 @@ package com.stanislavsharov.dpp.passport.application;
 
 
 import com.stanislavsharov.dpp.passport.domain.Passport;
+import com.stanislavsharov.dpp.passportdraft.persistence.PassportDraftRepository;
 import com.stanislavsharov.dpp.passport.domain.PassportStatus;
 import com.stanislavsharov.dpp.passportversion.persistence.PassportVersionRepository;
 import com.stanislavsharov.dpp.passport.persistence.PassportRepository;
@@ -25,13 +26,15 @@ public class PassportService {
     private final PassportRepository passportRepository;
     private final ProductRepository productRepository;
     private final PassportVersionRepository passportVersionRepository;
+    private final PassportDraftRepository passportDraftRepository;
 
 
     public PassportService(PassportRepository passportRepository, ProductRepository productRepository,
-                           PassportVersionRepository passportVersionRepository) {
+                           PassportVersionRepository passportVersionRepository, PassportDraftRepository passportDraftRepository) {
         this.passportRepository = passportRepository;
         this.productRepository = productRepository;
         this.passportVersionRepository = passportVersionRepository;
+        this.passportDraftRepository = passportDraftRepository;
     }
 
     @PreAuthorize("@passportAuth.canCreate(#organizationId, authentication)")
@@ -90,6 +93,9 @@ public class PassportService {
         }
         if (passportVersionRepository.existsByPassport_Id(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Passport has versions and cannot be deleted");
+        }
+        if (passportDraftRepository.existsByPassport_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Passport has drafts and cannot be deleted");
         }
         passportRepository.delete(passport);
         passportRepository.flush();

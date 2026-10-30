@@ -34,7 +34,8 @@ class PassportSchemaVersionServiceTest {
         context.register(Config.class);
         context.registerBean("passportSchemaVersionAuth", PassportSchemaVersionAuthorizationService.class,
                 () -> new PassportSchemaVersionAuthorizationService(new PassportSchemaAuthorizationService(new ProductCategoryAuthorizationService())));
-        context.registerBean(PassportSchemaVersionService.class, () -> new PassportSchemaVersionService(repository, schemas));
+        context.registerBean(PassportSchemaVersionService.class, () -> new PassportSchemaVersionService(repository, schemas,
+                new com.stanislavsharov.dpp.common.jsonschema.JsonSchemaValidator(tools.jackson.databind.json.JsonMapper.builder().build())));
         context.refresh();
         service = context.getBean(PassportSchemaVersionService.class);
     }

@@ -51,7 +51,8 @@ class PassportServiceAuthorizationTest {
         context.register(Config.class);
         context.registerBean("passportAuth", PassportAuthorizationService.class,
                 () -> new PassportAuthorizationService(new ProductAuthorizationService(memberships)));
-        context.registerBean(PassportService.class, () -> new PassportService(repository, products, versions));
+        context.registerBean(PassportService.class, () -> new PassportService(repository, products, versions,
+                mock(com.stanislavsharov.dpp.passportdraft.persistence.PassportDraftRepository.class)));
         context.refresh();
         service = context.getBean(PassportService.class);
         SecurityContextHolder.getContext().setAuthentication(
