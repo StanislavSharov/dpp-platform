@@ -1,5 +1,6 @@
 package com.stanislavsharov.dpp.passportversion.api;
 
+import com.stanislavsharov.dpp.common.jsonschema.ValidationResult;
 import com.stanislavsharov.dpp.passportversion.api.dto.*;
 import com.stanislavsharov.dpp.passportversion.application.PassportVersionService;
 import jakarta.validation.Valid;
@@ -24,6 +25,15 @@ public class PassportVersionController {
     public ResponseEntity<PassportVersionResponse> create(@Valid @RequestBody CreatePassportVersionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toResponse(
                 service.create(request.organizationId(), request.passportId(), request.schemaVersionId(), request.data())));
+    }
+    @PostMapping("/{id}/validate")
+    public ResponseEntity<ValidationResult> validateVersion(
+            @RequestParam UUID organizationId,
+            @PathVariable UUID id
+    ) {
+        return ResponseEntity.ok(
+                service.validateVersion(organizationId, id)
+        );
     }
 
     @GetMapping("/{id}")

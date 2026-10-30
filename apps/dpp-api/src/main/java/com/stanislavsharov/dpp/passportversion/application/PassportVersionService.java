@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import java.util.*;
 import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
+import com.stanislavsharov.dpp.common.jsonschema.ValidationResult;
 
 @Service
 public class PassportVersionService {
@@ -64,43 +65,22 @@ public class PassportVersionService {
         return repository.saveAndFlush(snapshot);
     }
 
-    @PreAuthorize("@passportVersionAuth.canCreate(#organizationId, authentication)")
-    @Transactional
-    public PassportVersion validateVersion(UUID organizationId, UUID passportId, UUID schemaVersionId, Map<String, Object> data) {
-        requireId(organizationId, "organizationId");
-        requireId(passportId, "passportId");
-        requireId(schemaVersionId, "schemaVersionId");
-        if (data == null) {
-            throw new InvalidParameterException("data cannot be null");
-        }
-        Passport passport = passports.findByOrganizationIdAndIdForUpdate(organizationId, passportId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Passport not found"));
-        var schemaVersion = schemaVersions.findById(schemaVersionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schema version not found"));
+    @PreAuthorize("@passportVersionAuth.canRead(#organizationId, authentication)")
+    @Transactional(readOnly = true)
+    public ValidationResult validateVersion(
+            UUID organizationId,
+            UUID versionId
+    ) {
+        PassportVersion version = findRequired(
+                organizationId,
+                versionId
+        );
 
-        if (!passport.getProduct().getCategory().getId().equals(schemaVersion.getSchema().getCategory().getId())) {
-            throw new InvalidParameterException("Schema category must match product category");
-        }
+        Map<String, Object> data = version.getData();
 
-        var result = jsonSchemaValidator.validateData(schemaVersion.getDefinition(), data);
+        Map<String, Object> definition = version.getSchemaVersion().getDefinition();
 
-        if (!result.valid()){
-            throw new InvalidParameterException(
-                    "Data does not match schema: " + result.errors());
-        }
-
-        int latest = repository.findFirstByPassport_Product_Organization_IdAndPassport_IdOrderByVersionNumberDesc(
-                organizationId, passportId).map(PassportVersion::getVersionNumber).orElse(0);
-        if (latest == Integer.MAX_VALUE) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Maximum version number reached");
-        }
-        PassportVersion snapshot;
-        try {
-            snapshot = new PassportVersion(passport, schemaVersion, latest + 1, data);
-        } catch (IllegalArgumentException exception) {
-            throw new InvalidParameterException(exception.getMessage());
-        }
-        return repository.saveAndFlush(snapshot);
+        return jsonSchemaValidator.validateData(definition, data);
     }
 
 
