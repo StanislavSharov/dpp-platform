@@ -1,5 +1,6 @@
 package com.stanislavsharov.dpp.passportversion.application;
 
+import com.stanislavsharov.dpp.common.jsonschema.JsonSchemaValidator;
 import com.stanislavsharov.dpp.passport.domain.Passport;
 import com.stanislavsharov.dpp.passport.persistence.PassportRepository;
 import com.stanislavsharov.dpp.passportversion.domain.PassportVersion;
@@ -19,12 +20,16 @@ public class PassportVersionService {
     private final PassportVersionRepository repository;
     private final PassportRepository passports;
     private final PassportSchemaVersionRepository schemaVersions;
+    private final JsonSchemaValidator jsonSchemaValidator;
 
     public PassportVersionService(PassportVersionRepository repository, PassportRepository passports,
-                                  PassportSchemaVersionRepository schemaVersions) {
+                                  PassportSchemaVersionRepository schemaVersions,
+                                  JsonSchemaValidator jsonSchemaValidator) {
         this.repository = repository;
         this.passports = passports;
         this.schemaVersions = schemaVersions;
+        this.jsonSchemaValidator = jsonSchemaValidator;
+
     }
 
     @PreAuthorize("@passportVersionAuth.canCreate(#organizationId, authentication)")
@@ -40,9 +45,18 @@ public class PassportVersionService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Passport not found"));
         var schemaVersion = schemaVersions.findById(schemaVersionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schema version not found"));
+
         if (!passport.getProduct().getCategory().getId().equals(schemaVersion.getSchema().getCategory().getId())) {
             throw new InvalidParameterException("Schema category must match product category");
         }
+
+        var result = jsonSchemaValidator.validateData(schemaVersion.getDefinition(), data);
+
+        if (!result.valid()){
+            throw new InvalidParameterException(
+                    "Data does not match schema: " + result.errors());
+        }
+
         int latest = repository.findFirstByPassport_Product_Organization_IdAndPassport_IdOrderByVersionNumberDesc(
                 organizationId, passportId).map(PassportVersion::getVersionNumber).orElse(0);
         if (latest == Integer.MAX_VALUE) {
