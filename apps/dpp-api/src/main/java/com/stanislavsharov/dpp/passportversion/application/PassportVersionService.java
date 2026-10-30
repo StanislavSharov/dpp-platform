@@ -50,6 +50,38 @@ public class PassportVersionService {
             throw new InvalidParameterException("Schema category must match product category");
         }
 
+        int latest = repository.findFirstByPassport_Product_Organization_IdAndPassport_IdOrderByVersionNumberDesc(
+                organizationId, passportId).map(PassportVersion::getVersionNumber).orElse(0);
+        if (latest == Integer.MAX_VALUE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Maximum version number reached");
+        }
+        PassportVersion snapshot;
+        try {
+            snapshot = new PassportVersion(passport, schemaVersion, latest + 1, data);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidParameterException(exception.getMessage());
+        }
+        return repository.saveAndFlush(snapshot);
+    }
+
+    @PreAuthorize("@passportVersionAuth.canCreate(#organizationId, authentication)")
+    @Transactional
+    public PassportVersion validateVersion(UUID organizationId, UUID passportId, UUID schemaVersionId, Map<String, Object> data) {
+        requireId(organizationId, "organizationId");
+        requireId(passportId, "passportId");
+        requireId(schemaVersionId, "schemaVersionId");
+        if (data == null) {
+            throw new InvalidParameterException("data cannot be null");
+        }
+        Passport passport = passports.findByOrganizationIdAndIdForUpdate(organizationId, passportId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Passport not found"));
+        var schemaVersion = schemaVersions.findById(schemaVersionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schema version not found"));
+
+        if (!passport.getProduct().getCategory().getId().equals(schemaVersion.getSchema().getCategory().getId())) {
+            throw new InvalidParameterException("Schema category must match product category");
+        }
+
         var result = jsonSchemaValidator.validateData(schemaVersion.getDefinition(), data);
 
         if (!result.valid()){
@@ -70,6 +102,7 @@ public class PassportVersionService {
         }
         return repository.saveAndFlush(snapshot);
     }
+
 
     @PreAuthorize("@passportVersionAuth.canRead(#organizationId, authentication)")
     @Transactional(readOnly = true)
