@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 public class PassportMapper {
     public PassportResponse toResponse(Passport entity) {
         return new PassportResponse(
-                entity.getId(), entity.getProduct().getId(), entity.getStatus(), entity.getCreatedAt(), entity.getUpdatedAt(), entity.getVersion());
+                entity.getId(), entity.getProduct().getId(), entity.getStatus(), entity.getCreatedAt(), entity.getUpdatedAt(), entity.getVersion(),
+                entity.getPublishedData(), entity.getPublishedSchemaVersion() == null ? null : entity.getPublishedSchemaVersion().getId(),
+                entity.getPublishedAt());
     }
 }

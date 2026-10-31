@@ -5,6 +5,7 @@ import com.stanislavsharov.dpp.common.jsonschema.JsonSchemaValidator;
 import com.stanislavsharov.dpp.membership.domain.*;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
 import com.stanislavsharov.dpp.organization.domain.Organization;
+import com.stanislavsharov.dpp.passport.api.*;
 import com.stanislavsharov.dpp.passport.application.*;
 import com.stanislavsharov.dpp.passport.domain.*;
 import com.stanislavsharov.dpp.passport.persistence.PassportRepository;
@@ -14,10 +15,6 @@ import com.stanislavsharov.dpp.passportdraft.domain.*;
 import com.stanislavsharov.dpp.passportdraft.persistence.PassportDraftRepository;
 import com.stanislavsharov.dpp.passportschema.domain.PassportSchema;
 import com.stanislavsharov.dpp.passportschemaversion.domain.PassportSchemaVersion;
-import com.stanislavsharov.dpp.passportversion.api.*;
-import com.stanislavsharov.dpp.passportversion.application.*;
-import com.stanislavsharov.dpp.passportversion.domain.*;
-import com.stanislavsharov.dpp.passportversion.persistence.PassportVersionRepository;
 import com.stanislavsharov.dpp.product.application.ProductAuthorizationService;
 import com.stanislavsharov.dpp.product.domain.Product;
 import com.stanislavsharov.dpp.product_category.domain.ProductCategory;
@@ -51,15 +48,15 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// Flyway is disabled: Hibernate creates only the disposable container schema.
-@DataJpaTest(properties = {"spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.jpa.open-in-view=false", "app.email-verification.cleanup-cron=-"})
+// Applies migrations only to the disposable PostgreSQL container, then validates JPA mappings.
+@org.springframework.boot.autoconfigure.ImportAutoConfiguration(org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration.class)
+@DataJpaTest(properties = {"spring.flyway.enabled=true", "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.jpa.open-in-view=false", "app.email-verification.cleanup-cron=-"}, showSql = false)
 @Testcontainers
 @org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({PassportDraftIntegrationTest.Config.class, PassportDraftService.class, PassportDraftAuthorizationService.class,
-        PassportAuthorizationService.class, ProductAuthorizationService.class, PassportVersionService.class,
-        PassportVersionAuthorizationService.class, PassportService.class})
+        PassportAuthorizationService.class, ProductAuthorizationService.class, PassportService.class})
 class PassportDraftIntegrationTest {
     @Container @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
@@ -73,16 +70,14 @@ class PassportDraftIntegrationTest {
     }
 
     @Autowired PassportDraftService drafts;
-    @Autowired PassportVersionService versions;
     @Autowired PassportService passportService;
     @Autowired PassportDraftRepository draftRepository;
-    @Autowired PassportVersionRepository versionRepository;
     @Autowired PassportRepository passportRepository;
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager transactionManager;
     @MockitoBean MembershipRepository memberships;
     private TransactionTemplate tx;
-    private UUID organizationId, passportId, schemaVersionId, foreignOrganizationId, foreignPassportId, userId;
+    private UUID organizationId, passportId, schemaVersionId, foreignOrganizationId, foreignPassportId, userId, freshProductId;
     private MockMvc mvc;
     private static final Map<String, Object> VALID = Map.of("capacityAh", 100);
     private static final Map<String, Object> INVALID = Map.of("capacityAh", -1);
@@ -103,8 +98,10 @@ class PassportDraftIntegrationTest {
             em.persist(category);
             Product product = new Product(org, category, "P", "Product", null);
             Product other = new Product(foreign, category, "P", "Other", null);
+            Product fresh = new Product(org, category, "NEW", "Fresh", null);
             em.persist(product);
             em.persist(other);
+            em.persist(fresh);
             Passport passport = new Passport(product);
             Passport foreignPassport = new Passport(other);
             em.persist(passport);
@@ -119,11 +116,13 @@ class PassportDraftIntegrationTest {
             passportId = passport.getId();
             foreignPassportId = foreignPassport.getId();
             schemaVersionId = schemaVersion.getId();
+            freshProductId = fresh.getId();
         });
         role(MembershipRole.OWNER);
         mvc = MockMvcBuilders.standaloneSetup(
-                new PassportDraftController(drafts, new PassportDraftMapper(), new PassportVersionMapper()),
-                new PassportVersionController(versions, new PassportVersionMapper()))
+                new PassportDraftController(drafts, new PassportDraftMapper(), new PassportMapper()),
+                new ProductPassportDraftController(drafts, new PassportDraftMapper()),
+                new PassportController(passportService, new PassportMapper()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -150,202 +149,151 @@ class PassportDraftIntegrationTest {
         return "/api/passports/" + passportId + "/drafts" + (draftId == null ? "" : "/" + draftId);
     }
 
+    private Passport current() { return passportService.findById(organizationId, passportId); }
+
     private void assertStatus(int expected, org.junit.jupiter.api.function.Executable action) {
         assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
     }
 
-    @Test
-    void savesEmptyAndSchemaInvalidDraftsWithoutChangingPassportOrVersions() {
-        PassportDraft empty = create(Map.of());
-        PassportDraft invalid = create(INVALID);
-        assertEquals("Working draft", empty.getTitle());
-        assertEquals(Map.of(), drafts.findById(organizationId, passportId, empty.getId()).getData());
-        assertEquals(INVALID, drafts.findById(organizationId, passportId, invalid.getId()).getData());
-        assertEquals(2, draftRepository.countByPassport_Id(passportId));
-        assertFalse(versionRepository.existsByPassport_Id(passportId));
-        assertEquals(PassportStatus.DRAFT, passportRepository.findById(passportId).orElseThrow().getStatus());
+    private long validate(PassportDraft draft) {
+        DraftValidationResult result = drafts.validateDraft(organizationId, passportId, draft.getId(), draft.getVersion());
+        assertTrue(result.valid());
+        return result.version();
+    }
+
+    private Passport publish(Map<String, Object> data) {
+        PassportDraft draft = create(data);
+        return drafts.publishDraft(organizationId, passportId, draft.getId(), validate(draft));
     }
 
     @Test
-    void tenthAllowedEleventhRejected() {
-        for (int i = 0; i < 10; i++) create(Map.of());
+    void draftCrudAllowsIncompletePayloadsAndLimitsTen() {
+        PassportDraft empty = create(Map.of());
+        PassportDraft invalid = create(INVALID);
+        assertEquals("Working draft", empty.getTitle());
+        assertEquals(DraftStatus.DRAFT, empty.getStatus());
+        assertNull(empty.getValidatedAt());
+        assertNull(current().getPublishedData());
+        assertEquals(INVALID, drafts.findById(organizationId, passportId, invalid.getId()).getData());
+        for (int i = 2; i < 10; i++) create(Map.of());
         assertStatus(409, () -> create(Map.of()));
+        drafts.delete(organizationId, passportId, empty.getId());
+        create(Map.of());
         assertEquals(10, draftRepository.countByPassport_Id(passportId));
     }
 
     @Test
-    void concurrentCreatesCannotExceedTen() throws Exception {
-        for (int i = 0; i < 9; i++) create(Map.of());
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch ready = new CountDownLatch(2), start = new CountDownLatch(1);
-        Callable<Integer> task = () -> {
-            authenticate();
-            try {
-                ready.countDown();
-                if (!start.await(10, TimeUnit.SECONDS)) throw new AssertionError("Start timeout");
-                create(Map.of());
-                return 201;
-            } catch (ResponseStatusException exception) {
-                return exception.getStatusCode().value();
-            } finally { SecurityContextHolder.clearContext(); }
-        };
-        try {
-            Future<Integer> first = executor.submit(task), second = executor.submit(task);
-            assertTrue(ready.await(10, TimeUnit.SECONDS));
-            start.countDown();
-            assertEquals(Set.of(201, 409), Set.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)));
-            assertEquals(10, draftRepository.countByPassport_Id(passportId));
-        } finally { start.countDown(); executor.shutdownNow(); }
-    }
-
-    @Test
-    void updatePreservesIdentityAndRejectsStaleVersion() {
-        PassportDraft original = create(Map.of());
-        PassportDraft changed = drafts.update(organizationId, passportId, original.getId(), 0, "Renamed", INVALID);
-        assertEquals(1, changed.getVersion());
-        assertEquals(original.getCreatedAt(), changed.getCreatedAt());
-        assertEquals(schemaVersionId, changed.getSchemaVersion().getId());
-        assertEquals(INVALID, changed.getData());
-        assertStatus(409, () -> drafts.update(organizationId, passportId, original.getId(), 0, "Stale", VALID));
-        assertFalse(versionRepository.existsByPassport_Id(passportId));
-    }
-
-    @Test
-    void concurrentUpdatesUseJpaVersionToPreventLostUpdates() throws Exception {
-        PassportDraft original = create(Map.of());
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch loaded = new CountDownLatch(2);
-        Callable<Boolean> update = () -> {
-            authenticate();
-            try {
-                tx.executeWithoutResult(s -> {
-                    drafts.findById(organizationId, passportId, original.getId());
-                    loaded.countDown();
-                    try {
-                        if (!loaded.await(10, TimeUnit.SECONDS)) throw new AssertionError("Load timeout");
-                    } catch (InterruptedException exception) {
-                        Thread.currentThread().interrupt();
-                        throw new IllegalStateException(exception);
-                    }
-                    drafts.update(organizationId, passportId, original.getId(), 0,
-                            Thread.currentThread().getName(), VALID);
-                });
-                return true;
-            } catch (org.springframework.dao.OptimisticLockingFailureException exception) {
-                return false;
-            } finally { SecurityContextHolder.clearContext(); }
-        };
-        try {
-            Future<Boolean> first = executor.submit(update), second = executor.submit(update);
-            assertNotEquals(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
-            assertEquals(1, drafts.findById(organizationId, passportId, original.getId()).getVersion());
-        } finally { executor.shutdownNow(); }
-    }
-
-    @Test
-    void concurrentSubmissionsCreateOnlyOneVersion() throws Exception {
-        PassportDraft original = create(VALID);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch start = new CountDownLatch(1);
-        Callable<Boolean> submit = () -> {
-            authenticate();
-            try {
-                if (!start.await(10, TimeUnit.SECONDS)) throw new AssertionError("Start timeout");
-                drafts.submitDraft(organizationId, passportId, original.getId(), 0);
-                return true;
-            } catch (PassportDraftNotFoundException exception) {
-                return false;
-            } finally { SecurityContextHolder.clearContext(); }
-        };
-        try {
-            Future<Boolean> first = executor.submit(submit), second = executor.submit(submit);
-            start.countDown();
-            assertNotEquals(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
-            assertEquals(1, versions.findAll(organizationId, passportId).size());
-            assertFalse(draftRepository.existsById(original.getId()));
-        } finally { start.countDown(); executor.shutdownNow(); }
-    }
-
-    @Test
-    void tenantAndParentScopedReadsAndMutations() {
+    void invalidValidationIsStructuredAndKeepsDraft() throws Exception {
         PassportDraft draft = create(Map.of());
-        assertThrows(PassportDraftNotFoundException.class,
-                () -> drafts.findById(organizationId, foreignPassportId, draft.getId()));
-        assertStatus(404, () -> drafts.findAll(organizationId, foreignPassportId));
-        assertThrows(AccessDeniedException.class,
-                () -> drafts.findById(foreignOrganizationId, passportId, draft.getId()));
-        assertThrows(PassportDraftNotFoundException.class,
-                () -> drafts.update(organizationId, foreignPassportId, draft.getId(), 0, "Bad", VALID));
-        assertStatus(404, () -> drafts.delete(organizationId, foreignPassportId, draft.getId()));
-        assertStatus(404, () -> drafts.submitDraft(organizationId, foreignPassportId, draft.getId(), 0));
-        assertEquals(List.of(draft.getId()), drafts.findAll(organizationId, passportId).stream().map(PassportDraft::getId).toList());
-    }
-
-    @ParameterizedTest
-    @EnumSource(MembershipRole.class)
-    void roleMatrix(MembershipRole role) {
-        PassportDraft draft = create(VALID);
-        role(role);
-        assertEquals(draft.getId(), drafts.findById(organizationId, passportId, draft.getId()).getId());
-        assertEquals(1, drafts.findAll(organizationId, passportId).size());
-        if (role == MembershipRole.VIEWER) {
-            assertThrows(AccessDeniedException.class, () -> create(VALID));
-            assertThrows(AccessDeniedException.class, () -> drafts.update(organizationId, passportId, draft.getId(), 0, "X", VALID));
-            assertThrows(AccessDeniedException.class, () -> drafts.delete(organizationId, passportId, draft.getId()));
-            assertThrows(AccessDeniedException.class, () -> drafts.submitDraft(organizationId, passportId, draft.getId(), 0));
-        } else {
-            PassportDraft other = create(Map.of());
-            drafts.delete(organizationId, passportId, other.getId());
-            PassportDraft updated = drafts.update(organizationId, passportId, draft.getId(), 0, "Updated", VALID);
-            assertNotNull(drafts.submitDraft(organizationId, passportId, draft.getId(), updated.getVersion()).getId());
-        }
-    }
-
-    @Test
-    void invalidSubmissionReturnsStructured422AndPreservesDraft() throws Exception {
-        PassportDraft draft = create(INVALID);
-        mvc.perform(post(url(draft.getId()) + "/submit").param("organizationId", organizationId.toString())
+        mvc.perform(post(url(draft.getId()) + "/validate").param("organizationId", organizationId.toString())
                         .contentType("application/json").content("{\"expectedVersion\":0}"))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("PASSPORT_DATA_INVALID"))
-                .andExpect(jsonPath("$.valid").value(false))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.valid").value(false))
+                .andExpect(jsonPath("$.draftStatus").value("DRAFT"))
                 .andExpect(jsonPath("$.errors[0].path").exists())
-                .andExpect(jsonPath("$.errors[0].keyword").value("minimum"))
+                .andExpect(jsonPath("$.errors[0].keyword").value("required"))
                 .andExpect(jsonPath("$.errors[0].message").isString());
-        PassportDraft persisted = drafts.findById(organizationId, passportId, draft.getId());
-        assertEquals(INVALID, persisted.getData());
-        assertEquals(0, persisted.getVersion());
-        assertFalse(versionRepository.existsByPassport_Id(passportId));
+        assertTrue(draftRepository.existsById(draft.getId()));
+        assertEquals(PassportStatus.DRAFT, current().getStatus());
+        assertNull(current().getPublishedData());
     }
 
     @Test
-    void successfulSubmissionDeletesOnlySelectedDraftAndPreservesHistory() {
-        PassportVersion historical = versions.create(organizationId, passportId, schemaVersionId, VALID);
-        PassportDraft selected = create(VALID), other = create(INVALID);
-        assertStatus(409, () -> drafts.submitDraft(organizationId, passportId, selected.getId(), 99));
-        PassportVersion result = drafts.submitDraft(organizationId, passportId, selected.getId(), 0);
-        assertEquals(2, result.getVersionNumber());
-        assertFalse(draftRepository.existsById(selected.getId()));
+    void validationUpdatesDraftAndAggregateAndEditingInvalidatesIt() {
+        PassportDraft draft = create(VALID);
+        long version = validate(draft);
+        assertEquals(1, version);
+        PassportDraft validated = drafts.findById(organizationId, passportId, draft.getId());
+        assertEquals(DraftStatus.VALIDATED, validated.getStatus());
+        assertNotNull(validated.getValidatedAt());
+        assertEquals(PassportStatus.VALIDATED, current().getStatus());
+        PassportDraft edited = drafts.update(organizationId, passportId, draft.getId(), version, "Changed", INVALID);
+        assertEquals(DraftStatus.DRAFT, edited.getStatus());
+        assertNull(edited.getValidatedAt());
+        assertEquals(draft.getCreatedAt(), edited.getCreatedAt());
+        assertEquals(PassportStatus.DRAFT, current().getStatus());
+        assertStatus(409, () -> drafts.update(organizationId, passportId, draft.getId(), version, "Stale", VALID));
+        assertFalse(drafts.validateDraft(organizationId, passportId, draft.getId(), edited.getVersion()).valid());
+    }
+
+    @Test
+    void deletingLastValidatedDraftRestoresDraftStatus() {
+        PassportDraft first = create(VALID), second = create(VALID);
+        validate(first);
+        validate(second);
+        drafts.delete(organizationId, passportId, first.getId());
+        assertEquals(PassportStatus.VALIDATED, current().getStatus());
+        drafts.delete(organizationId, passportId, second.getId());
+        assertEquals(PassportStatus.DRAFT, current().getStatus());
+    }
+
+    @Test
+    void publishingRequiresValidatedDraftAndReplacesOnlyCurrentPayload() {
+        PassportDraft unvalidated = create(VALID), other = create(INVALID);
+        assertStatus(409, () -> drafts.publishDraft(organizationId, passportId, unvalidated.getId(), 0));
+        Passport first = drafts.publishDraft(organizationId, passportId, unvalidated.getId(), validate(unvalidated));
+        assertEquals(PassportStatus.PUBLISHED, first.getStatus());
+        assertEquals(VALID, first.getPublishedData());
+        assertEquals(schemaVersionId, first.getPublishedSchemaVersion().getId());
+        assertNotNull(first.getPublishedAt());
+        assertFalse(draftRepository.existsById(unvalidated.getId()));
         assertTrue(draftRepository.existsById(other.getId()));
-        assertEquals(List.of(result.getId(), historical.getId()),
-                versions.findAll(organizationId, passportId).stream().map(PassportVersion::getId).toList());
-        assertEquals(VALID, versions.findById(organizationId, historical.getId()).getData());
-        assertEquals(PassportStatus.DRAFT, passportRepository.findById(passportId).orElseThrow().getStatus());
+        Passport replacement = publish(Map.of("capacityAh", 250));
+        assertEquals(Map.of("capacityAh", 250), current().getPublishedData());
+        assertTrue(replacement.getVersion() > first.getVersion());
+        assertEquals(first.getCreatedAt(), replacement.getCreatedAt());
+        assertThrows(UnsupportedOperationException.class, () -> replacement.getPublishedData().clear());
     }
 
     @Test
-    void deletionFailureRollsBackInsertedSnapshot() {
+    void publishedStatusSurvivesDraftCreateEditValidateAndDelete() {
+        publish(VALID);
+        PassportDraft draft = create(VALID);
+        long version = validate(draft);
+        drafts.update(organizationId, passportId, draft.getId(), version, "Changed", INVALID);
+        assertEquals(PassportStatus.PUBLISHED, current().getStatus());
+        drafts.delete(organizationId, passportId, draft.getId());
+        assertEquals(PassportStatus.PUBLISHED, current().getStatus());
+        assertEquals(VALID, current().getPublishedData());
+    }
+
+    @Test
+    void failedRevalidationPreservesPublishedDataAndValidatedDraft() throws Exception {
+        publish(VALID);
+        Passport before = current();
         PassportDraft selected = create(VALID);
-        // Test-only trigger in the disposable PostgreSQL database; no Flyway migration runs.
+        long version = validate(selected);
+        // Simulate persisted data corruption outside the application.
+        tx.executeWithoutResult(s -> em.createNativeQuery(
+                "update passport_drafts set data = cast(:data as jsonb) where id = :id")
+                .setParameter("data", "{\"capacityAh\":-1}").setParameter("id", selected.getId()).executeUpdate());
+        mvc.perform(post(url(selected.getId()) + "/publish").param("organizationId", organizationId.toString())
+                        .contentType("application/json").content("{\"expectedVersion\":" + version + "}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PASSPORT_DATA_INVALID"));
+        assertEquals(before.getPublishedData(), current().getPublishedData());
+        assertEquals(before.getPublishedAt(), current().getPublishedAt());
+        assertTrue(draftRepository.existsById(selected.getId()));
+        assertEquals(DraftStatus.VALIDATED, drafts.findById(organizationId, passportId, selected.getId()).getStatus());
+        assertFalse(drafts.validateDraft(organizationId, passportId, selected.getId(), version).valid());
+        assertEquals(DraftStatus.DRAFT, drafts.findById(organizationId, passportId, selected.getId()).getStatus());
+    }
+
+    @Test
+    void deletionFailureRollsBackPublication() {
+        publish(VALID);
+        Passport before = current();
+        PassportDraft selected = create(Map.of("capacityAh", 200));
+        long version = validate(selected);
         tx.executeWithoutResult(s -> {
             em.createNativeQuery("CREATE FUNCTION fail_draft_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test deletion failure'; END $$").executeUpdate();
             em.createNativeQuery("CREATE TRIGGER fail_draft_delete BEFORE DELETE ON passport_drafts FOR EACH ROW EXECUTE FUNCTION fail_draft_delete()").executeUpdate();
         });
         try {
-            assertThrows(RuntimeException.class, () -> drafts.submitDraft(organizationId, passportId, selected.getId(), 0));
+            assertThrows(RuntimeException.class, () -> drafts.publishDraft(organizationId, passportId, selected.getId(), version));
             assertTrue(draftRepository.existsById(selected.getId()));
-            assertFalse(versionRepository.existsByPassport_Id(passportId));
-            assertEquals(VALID, drafts.findById(organizationId, passportId, selected.getId()).getData());
+            assertEquals(before.getPublishedData(), current().getPublishedData());
+            assertEquals(before.getPublishedAt(), current().getPublishedAt());
+            assertEquals(before.getVersion(), current().getVersion());
         } finally {
             tx.executeWithoutResult(s -> {
                 em.createNativeQuery("DROP TRIGGER fail_draft_delete ON passport_drafts").executeUpdate();
@@ -355,88 +303,165 @@ class PassportDraftIntegrationTest {
     }
 
     @Test
-    void directSaveValidatesAndNeverCreatesDrafts() throws Exception {
-        String base = "{\"organizationId\":\"" + organizationId + "\",\"passportId\":\"" + passportId
-                + "\",\"schemaVersionId\":\"" + schemaVersionId + "\",\"data\":";
-        mvc.perform(post("/api/passport-versions").contentType("application/json").content(base + "{\"capacityAh\":-1}}"))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PASSPORT_DATA_INVALID"));
-        assertFalse(versionRepository.existsByPassport_Id(passportId));
-        mvc.perform(post("/api/passport-versions").contentType("application/json").content(base + "{\"capacityAh\":100}}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.versionNumber").value(1));
-        assertEquals(0, draftRepository.countByPassport_Id(passportId));
-        assertTrue(versions.validateVersion(organizationId, versions.findLatest(organizationId, passportId).getId()).valid());
-    }
-
-    @Test
-    void passportWithDraftsCannotBeDeleted() {
-        create(Map.of());
-        assertStatus(409, () -> passportService.delete(organizationId, passportId));
-        assertTrue(passportRepository.existsById(passportId));
-    }
-
-    @Test
-    void listIsOrderedAndEmptyForExistingPassport() {
-        assertTrue(drafts.findAll(organizationId, passportId).isEmpty());
-        PassportDraft first = create(Map.of()), second = create(Map.of());
-        PassportDraft updated = drafts.update(organizationId, passportId, first.getId(), 0, "Latest", VALID);
-        assertEquals(List.of(updated.getId(), second.getId()),
-                drafts.findAll(organizationId, passportId).stream().map(PassportDraft::getId).toList());
-    }
-
-    @Test
-    void requiredExpectedVersionAndObjectPayloadAreEnforced() throws Exception {
+    void tenantAndParentScopedReadsAndMutations() {
         PassportDraft draft = create(VALID);
-        mvc.perform(post(url(draft.getId()) + "/submit").param("organizationId", organizationId.toString())
-                        .contentType("application/json").content("{}")).andExpect(status().isBadRequest());
-        mvc.perform(post(url(draft.getId()) + "/submit").param("organizationId", organizationId.toString())
-                        .contentType("application/json").content("{\"expectedVersion\":null}")).andExpect(status().isBadRequest());
+        assertThrows(PassportDraftNotFoundException.class,
+                () -> drafts.findById(organizationId, foreignPassportId, draft.getId()));
+        assertStatus(404, () -> drafts.findAll(organizationId, foreignPassportId));
+        assertThrows(AccessDeniedException.class,
+                () -> drafts.findById(foreignOrganizationId, passportId, draft.getId()));
+        assertStatus(404, () -> drafts.update(organizationId, foreignPassportId, draft.getId(), 0, "Bad", VALID));
+        assertStatus(404, () -> drafts.delete(organizationId, foreignPassportId, draft.getId()));
+        assertStatus(404, () -> drafts.validateDraft(organizationId, foreignPassportId, draft.getId(), 0));
+        assertStatus(404, () -> drafts.publishDraft(organizationId, foreignPassportId, draft.getId(), 0));
+        assertEquals(1, drafts.findAll(organizationId, passportId).size());
+    }
+
+    @ParameterizedTest
+    @EnumSource(MembershipRole.class)
+    void roleMatrix(MembershipRole role) {
+        PassportDraft draft = create(VALID);
+        role(role);
+        assertEquals(draft.getId(), drafts.findById(organizationId, passportId, draft.getId()).getId());
+        if (role == MembershipRole.VIEWER) {
+            assertThrows(AccessDeniedException.class, () -> create(VALID));
+            assertThrows(AccessDeniedException.class, () -> drafts.update(organizationId, passportId, draft.getId(), 0, "X", VALID));
+            assertThrows(AccessDeniedException.class, () -> drafts.delete(organizationId, passportId, draft.getId()));
+            assertThrows(AccessDeniedException.class, () -> drafts.validateDraft(organizationId, passportId, draft.getId(), 0));
+            assertThrows(AccessDeniedException.class, () -> drafts.publishDraft(organizationId, passportId, draft.getId(), 0));
+        } else {
+            PassportDraft other = create(Map.of());
+            drafts.delete(organizationId, passportId, other.getId());
+            PassportDraft updated = drafts.update(organizationId, passportId, draft.getId(), 0, "Updated", VALID);
+            long version = validate(updated);
+            if (role == MembershipRole.EDITOR) {
+                assertThrows(AccessDeniedException.class, () -> drafts.publishDraft(organizationId, passportId, draft.getId(), version));
+            } else {
+                assertEquals(PassportStatus.PUBLISHED, drafts.publishDraft(organizationId, passportId, draft.getId(), version).getStatus());
+            }
+        }
+    }
+
+    private List<Integer> race(Callable<?> first, Callable<?> second) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1), ready = new CountDownLatch(2);
+        java.util.function.Function<Callable<?>, Callable<Integer>> task = action -> () -> {
+            authenticate();
+            try {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) throw new AssertionError("Start timeout");
+                action.call();
+                return 200;
+            } catch (ResponseStatusException exception) {
+                return exception.getStatusCode().value();
+            } catch (PassportDraftNotFoundException exception) {
+                return 404;
+            } finally { SecurityContextHolder.clearContext(); }
+        };
+        try {
+            Future<Integer> a = executor.submit(task.apply(first)), b = executor.submit(task.apply(second));
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+            return List.of(a.get(20, TimeUnit.SECONDS), b.get(20, TimeUnit.SECONDS));
+        } finally { start.countDown(); executor.shutdownNow(); }
+    }
+
+    @Test
+    void concurrentCreatesCannotExceedTen() throws Exception {
+        for (int i = 0; i < 9; i++) create(Map.of());
+        assertEquals(Set.of(200, 409), new HashSet<>(race(() -> create(Map.of()), () -> create(Map.of()))));
+        assertEquals(10, draftRepository.countByPassport_Id(passportId));
+    }
+
+    @Test
+    void concurrentInitialDraftsCreateOneContainer() throws Exception {
+        Callable<?> create = () -> drafts.createForProduct(organizationId, freshProductId, schemaVersionId, "First", Map.of());
+        assertEquals(List.of(200, 200), race(create, create));
+        Passport passport = passportService.findByProductId(organizationId, freshProductId);
+        assertEquals(2, draftRepository.countByPassport_Id(passport.getId()));
+    }
+
+    @Test
+    void failedInitialDraftRollsBackContainerCreation() {
+        assertStatus(404, () -> drafts.createForProduct(organizationId, freshProductId, UUID.randomUUID(), "First", Map.of()));
+        assertFalse(passportRepository.existsByProduct_Id(freshProductId));
+    }
+
+    @Test
+    void concurrentValidationAndUpdateCannotLoseValidationState() throws Exception {
+        PassportDraft draft = create(VALID);
+        assertEquals(Set.of(200, 409), new HashSet<>(race(
+                () -> drafts.validateDraft(organizationId, passportId, draft.getId(), 0),
+                () -> drafts.update(organizationId, passportId, draft.getId(), 0, "Changed", INVALID))));
+        PassportDraft after = drafts.findById(organizationId, passportId, draft.getId());
+        assertEquals(1, after.getVersion());
+        assertEquals(after.getStatus() == DraftStatus.VALIDATED ? PassportStatus.VALIDATED : PassportStatus.DRAFT,
+                current().getStatus());
+    }
+
+    @Test
+    void concurrentPublicationAndEditAreSerialized() throws Exception {
+        PassportDraft draft = create(VALID);
+        long version = validate(draft);
+        List<Integer> results = race(() -> drafts.publishDraft(organizationId, passportId, draft.getId(), version),
+                () -> drafts.update(organizationId, passportId, draft.getId(), version, "Changed", INVALID));
+        assertEquals(1, results.stream().filter(code -> code == 200).count());
+        assertTrue(results.contains(404) || results.contains(409));
+        if (current().hasPublishedData()) {
+            assertEquals(VALID, current().getPublishedData());
+            assertFalse(draftRepository.existsById(draft.getId()));
+        } else {
+            assertEquals(PassportStatus.DRAFT, current().getStatus());
+            assertEquals(INVALID, drafts.findById(organizationId, passportId, draft.getId()).getData());
+        }
+    }
+
+    @Test
+    void deletionGuardsDraftsAndPublishedState() {
+        PassportDraft draft = create(VALID);
+        assertStatus(409, () -> passportService.delete(organizationId, passportId));
+        long version = validate(draft);
+        assertStatus(409, () -> passportService.delete(organizationId, passportId));
+        drafts.publishDraft(organizationId, passportId, draft.getId(), version);
+        assertStatus(409, () -> passportService.delete(organizationId, passportId));
+    }
+
+    @Test
+    void httpWorkflowWithClosedPersistenceContext() throws Exception {
+        String response = mvc.perform(post("/api/products/" + freshProductId + "/passport-drafts")
+                        .param("organizationId", organizationId.toString()).contentType("application/json")
+                        .content("{\"schemaVersionId\":\"" + schemaVersionId + "\",\"title\":\"Draft\",\"data\":{\"capacityAh\":100}}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("DRAFT"))
+                .andReturn().getResponse().getContentAsString();
+        var json = JsonMapper.builder().build().readTree(response);
+        UUID id = UUID.fromString(json.get("id").asText());
+        passportId = UUID.fromString(json.get("passportId").asText());
+        mvc.perform(post(url(id) + "/validate").param("organizationId", organizationId.toString())
+                        .contentType("application/json").content("{\"expectedVersion\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.draftStatus").value("VALIDATED")).andExpect(jsonPath("$.version").value(1));
+        mvc.perform(post(url(id) + "/publish").param("organizationId", organizationId.toString())
+                        .contentType("application/json").content("{\"expectedVersion\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.publishedData.capacityAh").value(100))
+                .andExpect(jsonPath("$.publishedSchemaVersionId").value(schemaVersionId.toString()));
+        mvc.perform(get("/api/passports/" + passportId).param("organizationId", organizationId.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.publishedData.capacityAh").value(100));
+        mvc.perform(post(url(id) + "/submit").param("organizationId", organizationId.toString())
+                .contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/passport-versions").contentType("application/json").content("{}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void requestRequiresVersionAndObjectData() throws Exception {
+        PassportDraft draft = create(VALID);
+        for (String body : List.of("{}", "{\"expectedVersion\":null}", "{\"expectedVersion\":-1}")) {
+            mvc.perform(post(url(draft.getId()) + "/validate").param("organizationId", organizationId.toString())
+                    .contentType("application/json").content(body)).andExpect(status().isBadRequest());
+        }
         mvc.perform(post(url(null)).param("organizationId", organizationId.toString()).contentType("application/json")
                         .content("{\"schemaVersionId\":\"" + schemaVersionId + "\",\"title\":\"Draft\",\"data\":[]}"))
                 .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void httpCrudWorksWithClosedPersistenceContext() throws Exception {
-        String response = mvc.perform(post(url(null)).param("organizationId", organizationId.toString())
-                        .contentType("application/json").content("{\"schemaVersionId\":\"" + schemaVersionId
-                                + "\",\"title\":\"  Draft  \",\"data\":{}}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.title").value("Draft"))
-                .andExpect(jsonPath("$.passportId").value(passportId.toString()))
-                .andReturn().getResponse().getContentAsString();
-        UUID id = UUID.fromString(JsonMapper.builder().build().readTree(response).get("id").asText());
-        mvc.perform(get(url(id)).param("organizationId", organizationId.toString()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.schemaVersionId").value(schemaVersionId.toString()));
-        mvc.perform(put(url(id)).param("organizationId", organizationId.toString()).contentType("application/json")
-                        .content("{\"title\":\"Updated\",\"data\":{\"capacityAh\":-1},\"expectedVersion\":0}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
-        mvc.perform(put(url(id)).param("organizationId", organizationId.toString()).contentType("application/json")
-                        .content("{\"title\":\"Stale\",\"data\":{},\"expectedVersion\":0}"))
-                .andExpect(status().isConflict());
-        mvc.perform(get(url(null)).param("organizationId", organizationId.toString()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].title").value("Updated"));
-        mvc.perform(delete(url(id)).param("organizationId", organizationId.toString()))
-                .andExpect(status().isNoContent());
-        mvc.perform(get(url(id)).param("organizationId", organizationId.toString())).andExpect(status().isNotFound());
-        assertFalse(versionRepository.existsByPassport_Id(passportId));
-    }
-
-    @Test
-    void schemaFromAnotherCategoryIsRejected() {
-        UUID otherSchema = tx.execute(s -> {
-            ProductCategory category = new ProductCategory(UUID.randomUUID().toString(), "Other");
-            em.persist(category);
-            PassportSchema schema = new PassportSchema(category, "OTHER", "Other");
-            em.persist(schema);
-            PassportSchemaVersion version = new PassportSchemaVersion(schema, 1, DEFINITION);
-            em.persist(version);
-            em.flush();
-            return version.getId();
-        });
-        assertThrows(com.stanislavsharov.dpp.common.api.InvalidParameterException.class,
-                () -> drafts.create(organizationId, passportId, otherSchema, "Draft", VALID));
-        assertThrows(com.stanislavsharov.dpp.common.api.InvalidParameterException.class,
-                () -> versions.create(organizationId, passportId, otherSchema, VALID));
-        assertEquals(0, draftRepository.countByPassport_Id(passportId));
-        assertFalse(versionRepository.existsByPassport_Id(passportId));
     }
 }

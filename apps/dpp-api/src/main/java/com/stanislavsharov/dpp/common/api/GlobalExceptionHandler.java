@@ -29,9 +29,9 @@ import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
-    @ExceptionHandler(com.stanislavsharov.dpp.passportversion.domain.PassportDataInvalidException.class)
+    @ExceptionHandler(com.stanislavsharov.dpp.passport.domain.PassportDataInvalidException.class)
     public ResponseEntity<Map<String, Object>> handlePassportDataInvalid(
-            com.stanislavsharov.dpp.passportversion.domain.PassportDataInvalidException exception) {
+            com.stanislavsharov.dpp.passport.domain.PassportDataInvalidException exception) {
         return ResponseEntity.status(422).body(Map.of(
                 "code", "PASSPORT_DATA_INVALID", "valid", false, "errors", exception.getErrors()));
     }

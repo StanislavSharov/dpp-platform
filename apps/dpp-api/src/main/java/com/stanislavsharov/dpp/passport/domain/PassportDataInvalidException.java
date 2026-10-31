@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.passportversion.domain;
+package com.stanislavsharov.dpp.passport.domain;
 
 import com.stanislavsharov.dpp.common.jsonschema.ValidationError;
 import java.util.List;

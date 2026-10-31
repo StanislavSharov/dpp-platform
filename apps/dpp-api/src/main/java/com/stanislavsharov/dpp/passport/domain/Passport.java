@@ -1,6 +1,11 @@
 package com.stanislavsharov.dpp.passport.domain;
 
 import com.stanislavsharov.dpp.product.domain.Product;
+import com.stanislavsharov.dpp.common.jsonschema.JsonObjects;
+import com.stanislavsharov.dpp.passportschemaversion.domain.PassportSchemaVersion;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import java.util.Map;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -11,7 +16,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "passports", uniqueConstraints =
-        @UniqueConstraint(name = "uq_passports_product", columnNames = "product_id"))
+        @UniqueConstraint(name = "uq_passports_product", columnNames = "product_id"),
+        indexes = @Index(name = "idx_passports_published_schema_version", columnList = "published_schema_version_id"))
 public class Passport {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -36,6 +42,42 @@ public class Passport {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "published_data", columnDefinition = "jsonb")
+    private Map<String, Object> publishedData;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "published_schema_version_id")
+    private PassportSchemaVersion publishedSchemaVersion;
+
+    @Column(name = "published_at")
+    private Instant publishedAt;
+
+    public void refreshDraftStatus(boolean hasValidatedDrafts) {
+        if (publishedData != null) {
+            status = PassportStatus.PUBLISHED;
+        } else {
+            status = hasValidatedDrafts ? PassportStatus.VALIDATED : PassportStatus.DRAFT;
+        }
+    }
+
+    /** Called only by the authorized, transactional draft publishing workflow after validation. */
+    public void publish(Map<String, Object> data, PassportSchemaVersion schemaVersion) {
+        Map<String, Object> copy = JsonObjects.copy(data);
+        Objects.requireNonNull(schemaVersion, "schemaVersion cannot be null");
+        publishedData = copy;
+        publishedSchemaVersion = schemaVersion;
+        publishedAt = Instant.now();
+        status = PassportStatus.PUBLISHED;
+    }
+
+    public boolean hasPublishedData() { return publishedData != null; }
+    public Map<String, Object> getPublishedData() {
+        return publishedData == null ? null : JsonObjects.copy(publishedData);
+    }
+    public PassportSchemaVersion getPublishedSchemaVersion() { return publishedSchemaVersion; }
+    public Instant getPublishedAt() { return publishedAt; }
 
     protected Passport() {}
 

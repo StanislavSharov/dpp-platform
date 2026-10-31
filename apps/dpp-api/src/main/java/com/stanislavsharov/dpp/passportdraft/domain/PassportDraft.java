@@ -7,15 +7,16 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import java.math.BigDecimal;
-import java.math.BigInteger;
+import com.stanislavsharov.dpp.common.jsonschema.JsonObjects;
+
 import java.time.Instant;
 import java.util.*;
 
 @Entity
 @Table(name = "passport_drafts", indexes = {
         @Index(name = "idx_passport_drafts_passport_updated", columnList = "passport_id, updated_at DESC"),
-        @Index(name = "idx_passport_drafts_schema_version", columnList = "schema_version_id")
+        @Index(name = "idx_passport_drafts_schema_version", columnList = "schema_version_id"),
+        @Index(name = "idx_passport_drafts_passport_status", columnList = "passport_id, status")
 })
 public class PassportDraft {
     @Id
@@ -49,6 +50,26 @@ public class PassportDraft {
     @Column(name = "version", nullable = false)
     private long version;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private DraftStatus status = DraftStatus.DRAFT;
+
+    @Column(name = "validated_at")
+    private Instant validatedAt;
+
+    public void markValidated() {
+        status = DraftStatus.VALIDATED;
+        validatedAt = Instant.now();
+    }
+
+    public void markDraft() {
+        status = DraftStatus.DRAFT;
+        validatedAt = null;
+    }
+
+    public DraftStatus getStatus() { return status; }
+    public Instant getValidatedAt() { return validatedAt; }
+
     protected PassportDraft() {}
 
     public PassportDraft(Passport passport, PassportSchemaVersion schemaVersion, String title, Map<String, Object> data) {
@@ -69,45 +90,8 @@ public class PassportDraft {
         if (data == null) {
             throw new IllegalArgumentException("data cannot be null");
         }
-        this.data = copyObject(data, Collections.newSetFromMap(new IdentityHashMap<>()));
-    }
-
-    private static Map<String, Object> copyObject(Map<?, ?> source, Set<Object> ancestors) {
-        if (!ancestors.add(source)) {
-            throw new IllegalArgumentException("JSON cannot contain cyclic references");
-        }
-        try {
-            Map<String, Object> result = new LinkedHashMap<>();
-            source.forEach((key, value) -> {
-                if (!(key instanceof String text)) {
-                    throw new IllegalArgumentException("JSON object keys must be strings");
-                }
-                result.put(text, copyValue(value, ancestors));
-            });
-            return Collections.unmodifiableMap(result);
-        } finally {
-            ancestors.remove(source);
-        }
-    }
-
-    private static Object copyValue(Object value, Set<Object> ancestors) {
-        if (value instanceof Map<?, ?> map) return copyObject(map, ancestors);
-        if (value instanceof List<?> list) {
-            if (!ancestors.add(list)) throw new IllegalArgumentException("JSON cannot contain cyclic references");
-            try {
-                List<Object> result = new ArrayList<>();
-                list.forEach(item -> result.add(copyValue(item, ancestors)));
-                return Collections.unmodifiableList(result);
-            } finally {
-                ancestors.remove(list);
-            }
-        }
-        if (value == null || value instanceof String || value instanceof Boolean
-                || value instanceof Byte || value instanceof Short || value instanceof Integer
-                || value instanceof Long || value instanceof BigInteger || value instanceof BigDecimal
-                || (value instanceof Double d && Double.isFinite(d))) return value;
-        if (value instanceof Float f && Float.isFinite(f)) return Double.valueOf(f.toString());
-        throw new IllegalArgumentException("data must contain only JSON objects, lists and scalar values");
+        this.data = JsonObjects.copy(data);
+        markDraft();
     }
 
     public UUID getId() { return id; }
@@ -115,7 +99,7 @@ public class PassportDraft {
     public PassportSchemaVersion getSchemaVersion() { return schemaVersion; }
     public String getTitle() { return title; }
     public Map<String, Object> getData() {
-        return copyObject(data, Collections.newSetFromMap(new IdentityHashMap<>()));
+        return JsonObjects.copy(data);
     }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

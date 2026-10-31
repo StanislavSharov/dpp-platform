@@ -2,8 +2,9 @@ package com.stanislavsharov.dpp.passportdraft.api;
 
 import com.stanislavsharov.dpp.passportdraft.api.dto.*;
 import com.stanislavsharov.dpp.passportdraft.application.PassportDraftService;
-import com.stanislavsharov.dpp.passportversion.api.PassportVersionMapper;
-import com.stanislavsharov.dpp.passportversion.api.dto.PassportVersionResponse;
+import com.stanislavsharov.dpp.passport.api.PassportMapper;
+import com.stanislavsharov.dpp.passport.api.dto.PassportResponse;
+import com.stanislavsharov.dpp.passportdraft.application.DraftValidationResult;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -14,12 +15,12 @@ import java.util.*;
 public class PassportDraftController {
     private final PassportDraftService service;
     private final PassportDraftMapper mapper;
-    private final PassportVersionMapper versionMapper;
+    private final PassportMapper passportMapper;
 
-    public PassportDraftController(PassportDraftService service, PassportDraftMapper mapper, PassportVersionMapper versionMapper) {
+    public PassportDraftController(PassportDraftService service, PassportDraftMapper mapper, PassportMapper passportMapper) {
         this.service = service;
         this.mapper = mapper;
-        this.versionMapper = versionMapper;
+        this.passportMapper = passportMapper;
     }
 
     @PostMapping
@@ -53,10 +54,16 @@ public class PassportDraftController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/{draftId}/submit")
-    public ResponseEntity<PassportVersionResponse> submit(@RequestParam UUID organizationId, @PathVariable UUID passportId,
-                                                          @PathVariable UUID draftId, @Valid @RequestBody SubmitPassportDraftRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(versionMapper.toResponse(
-                service.submitDraft(organizationId, passportId, draftId, request.expectedVersion())));
+    @PostMapping("/{draftId}/validate")
+    public ResponseEntity<DraftValidationResult> validate(@RequestParam UUID organizationId, @PathVariable UUID passportId,
+                                                         @PathVariable UUID draftId, @Valid @RequestBody DraftActionRequest request) {
+        return ResponseEntity.ok(service.validateDraft(organizationId, passportId, draftId, request.expectedVersion()));
+    }
+
+    @PostMapping("/{draftId}/publish")
+    public ResponseEntity<PassportResponse> publish(@RequestParam UUID organizationId, @PathVariable UUID passportId,
+                                                    @PathVariable UUID draftId, @Valid @RequestBody DraftActionRequest request) {
+        return ResponseEntity.ok(passportMapper.toResponse(
+                service.publishDraft(organizationId, passportId, draftId, request.expectedVersion())));
     }
 }

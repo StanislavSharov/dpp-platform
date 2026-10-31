@@ -4,7 +4,6 @@ package com.stanislavsharov.dpp.passport.application;
 import com.stanislavsharov.dpp.passport.domain.Passport;
 import com.stanislavsharov.dpp.passportdraft.persistence.PassportDraftRepository;
 import com.stanislavsharov.dpp.passport.domain.PassportStatus;
-import com.stanislavsharov.dpp.passportversion.persistence.PassportVersionRepository;
 import com.stanislavsharov.dpp.passport.persistence.PassportRepository;
 import com.stanislavsharov.dpp.product.domain.Product;
 import com.stanislavsharov.dpp.product.persistence.ProductRepository;
@@ -25,15 +24,13 @@ public class PassportService {
 
     private final PassportRepository passportRepository;
     private final ProductRepository productRepository;
-    private final PassportVersionRepository passportVersionRepository;
     private final PassportDraftRepository passportDraftRepository;
 
 
     public PassportService(PassportRepository passportRepository, ProductRepository productRepository,
-                           PassportVersionRepository passportVersionRepository, PassportDraftRepository passportDraftRepository) {
+                           PassportDraftRepository passportDraftRepository) {
         this.passportRepository = passportRepository;
         this.productRepository = productRepository;
-        this.passportVersionRepository = passportVersionRepository;
         this.passportDraftRepository = passportDraftRepository;
     }
 
@@ -43,7 +40,7 @@ public class PassportService {
         requireId(productId, "productId");
         requireId(organizationId, "organizationId");
 
-        Product product = productRepository.findByOrganization_IdAndId(organizationId, productId).orElseThrow(() -> new ResponseStatusException(
+        Product product = productRepository.findByOrganizationIdAndIdForUpdate(organizationId, productId).orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Product not found"));
 
         if(passportRepository.existsByProduct_Id(product.getId())){
@@ -53,6 +50,18 @@ public class PassportService {
 
         return passportRepository.saveAndFlush(new Passport(product));
 
+    }
+
+    @PreAuthorize("@passportAuth.canCreate(#organizationId, authentication)")
+    @Transactional
+    public Passport getOrCreate(UUID organizationId, UUID productId) {
+        requireId(organizationId, "organizationId");
+        requireId(productId, "productId");
+        // Serialize all container creation for this Product, even before a Passport exists.
+        Product product = productRepository.findByOrganizationIdAndIdForUpdate(organizationId, productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+        return passportRepository.findByProduct_Organization_IdAndProduct_Id(organizationId, productId)
+                .orElseGet(() -> passportRepository.saveAndFlush(new Passport(product)));
     }
 
     @PreAuthorize("@passportAuth.canRead(#organizationId, authentication)")
@@ -88,11 +97,8 @@ public class PassportService {
         requireId(id, "id");
         Passport passport = passportRepository.findByOrganizationIdAndIdForUpdate(organizationId, id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Passport not found"));
-        if (passport.getStatus() != PassportStatus.DRAFT) {
+        if (passport.getStatus() != PassportStatus.DRAFT || passport.hasPublishedData()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only DRAFT passports can be deleted");
-        }
-        if (passportVersionRepository.existsByPassport_Id(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Passport has versions and cannot be deleted");
         }
         if (passportDraftRepository.existsByPassport_Id(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Passport has drafts and cannot be deleted");

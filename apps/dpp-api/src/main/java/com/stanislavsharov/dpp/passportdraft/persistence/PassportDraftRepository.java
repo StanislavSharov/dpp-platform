@@ -9,6 +9,7 @@ import java.util.*;
 public interface PassportDraftRepository extends JpaRepository<PassportDraft, UUID> {
     long countByPassport_Id(UUID passportId);
     boolean existsByPassport_Id(UUID passportId);
+    boolean existsByPassport_IdAndStatus(UUID passportId, com.stanislavsharov.dpp.passportdraft.domain.DraftStatus status);
 
     @EntityGraph(attributePaths = {"passport", "schemaVersion"})
     Optional<PassportDraft> findByPassport_Product_Organization_IdAndPassport_IdAndId(

@@ -5,7 +5,7 @@ import com.stanislavsharov.dpp.membership.domain.MembershipRole;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
 import com.stanislavsharov.dpp.passport.domain.Passport;
 import com.stanislavsharov.dpp.passport.domain.PassportStatus;
-import com.stanislavsharov.dpp.passportversion.persistence.PassportVersionRepository;
+import com.stanislavsharov.dpp.passportdraft.persistence.PassportDraftRepository;
 import com.stanislavsharov.dpp.passport.api.PassportController;
 import com.stanislavsharov.dpp.passport.api.PassportMapper;
 import com.stanislavsharov.dpp.common.api.GlobalExceptionHandler;
@@ -34,7 +34,7 @@ import static org.mockito.Mockito.*;
 class PassportServiceAuthorizationTest {
     private final PassportRepository repository = mock(PassportRepository.class);
     private final ProductRepository products = mock(ProductRepository.class);
-    private final PassportVersionRepository versions = mock(PassportVersionRepository.class);
+    private final PassportDraftRepository drafts = mock(PassportDraftRepository.class);
     private final MembershipRepository memberships = mock(MembershipRepository.class);
     private final UUID userId = UUID.randomUUID(), organizationId = UUID.randomUUID(),
             productId = UUID.randomUUID(), id = UUID.randomUUID();
@@ -51,8 +51,7 @@ class PassportServiceAuthorizationTest {
         context.register(Config.class);
         context.registerBean("passportAuth", PassportAuthorizationService.class,
                 () -> new PassportAuthorizationService(new ProductAuthorizationService(memberships)));
-        context.registerBean(PassportService.class, () -> new PassportService(repository, products, versions,
-                mock(com.stanislavsharov.dpp.passportdraft.persistence.PassportDraftRepository.class)));
+        context.registerBean(PassportService.class, () -> new PassportService(repository, products, drafts));
         context.refresh();
         service = context.getBean(PassportService.class);
         SecurityContextHolder.getContext().setAuthentication(
@@ -74,7 +73,7 @@ class PassportServiceAuthorizationTest {
         Product product = mock(Product.class);
         when(product.getId()).thenReturn(productId);
         Passport passport = new Passport(product);
-        when(products.findByOrganization_IdAndId(organizationId, productId)).thenReturn(Optional.of(product));
+        when(products.findByOrganizationIdAndIdForUpdate(organizationId, productId)).thenReturn(Optional.of(product));
         when(repository.findByProduct_Organization_IdAndId(organizationId, id)).thenReturn(Optional.of(passport));
         when(repository.findByOrganizationIdAndIdForUpdate(organizationId, id)).thenReturn(Optional.of(passport));
         when(repository.findByProduct_Organization_IdAndProduct_Id(organizationId, productId)).thenReturn(Optional.of(passport));
@@ -108,12 +107,12 @@ class PassportServiceAuthorizationTest {
         assertThrows(AccessDeniedException.class, () -> service.findByProductId(organizationId, productId));
         assertThrows(AccessDeniedException.class, () -> service.findAll(organizationId));
         assertThrows(AccessDeniedException.class, () -> service.delete(organizationId, id));
-        verifyNoInteractions(repository, products, versions);
+        verifyNoInteractions(repository, products, drafts);
     }
 
     @ParameterizedTest
     @EnumSource(PassportStatus.class)
-    void deletionRespectsStatusAndVersionHistory(PassportStatus passportStatus) throws Exception {
+    void deletionRespectsStatusAndDrafts(PassportStatus passportStatus) throws Exception {
         Membership member = mock(Membership.class);
         when(member.getRole()).thenReturn(MembershipRole.OWNER);
         when(memberships.findByUser_IdAndOrganization_Id(userId, organizationId)).thenReturn(Optional.of(member));
@@ -128,7 +127,7 @@ class PassportServiceAuthorizationTest {
             verify(repository).delete(passport);
             verify(repository).flush();
             clearInvocations(repository);
-            when(versions.existsByPassport_Id(id)).thenReturn(true);
+            when(drafts.existsByPassport_Id(id)).thenReturn(true);
             mvc.perform(delete("/api/passports/{id}", id).param("organizationId", organizationId.toString()))
                     .andExpect(status().isConflict());
         }
@@ -148,6 +147,6 @@ class PassportServiceAuthorizationTest {
         mvc.perform(delete("/api/passports/{id}", id).param("organizationId", UUID.randomUUID().toString()))
                 .andExpect(status().isForbidden());
         verify(repository, never()).delete(any());
-        verifyNoInteractions(versions);
+        verifyNoInteractions(drafts);
     }
 }

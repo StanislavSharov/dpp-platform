@@ -29,7 +29,11 @@ public class PassportDraftAuthorizationService {
         return authorization.canCreate(organizationId, authentication);
     }
 
-    public boolean canSubmit(UUID organizationId, Authentication authentication) {
+    public boolean canValidate(UUID organizationId, Authentication authentication) {
         return authorization.canCreate(organizationId, authentication);
+    }
+
+    public boolean canPublish(UUID organizationId, Authentication authentication) {
+        return authorization.canDelete(organizationId, authentication);
     }
 }
