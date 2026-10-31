@@ -122,7 +122,7 @@ class PassportServiceAuthorizationTest {
         Passport passport = new Passport(mock(Product.class));
         ReflectionTestUtils.setField(passport, "status", passportStatus);
         when(repository.findByOrganizationIdAndIdForUpdate(organizationId, id)).thenReturn(Optional.of(passport));
-        var mvc = MockMvcBuilders.standaloneSetup(new PassportController(service, new PassportMapper()))
+        var mvc = MockMvcBuilders.standaloneSetup(new PassportController(service, new PassportMapper(), new com.stanislavsharov.dpp.passport.qr.QrCodeService(), "https://example.com"))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
         mvc.perform(delete("/api/passports/{id}", id).param("organizationId", organizationId.toString()))
                 .andExpect(passportStatus == PassportStatus.DRAFT ? status().isNoContent() : status().isConflict());
@@ -143,7 +143,7 @@ class PassportServiceAuthorizationTest {
         Membership member = mock(Membership.class);
         when(member.getRole()).thenReturn(MembershipRole.OWNER);
         when(memberships.findByUser_IdAndOrganization_Id(userId, organizationId)).thenReturn(Optional.of(member));
-        var mvc = MockMvcBuilders.standaloneSetup(new PassportController(service, new PassportMapper()))
+        var mvc = MockMvcBuilders.standaloneSetup(new PassportController(service, new PassportMapper(), new com.stanislavsharov.dpp.passport.qr.QrCodeService(), "https://example.com"))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
         mvc.perform(delete("/api/passports/{id}", id).param("organizationId", organizationId.toString()))
                 .andExpect(status().isNotFound());

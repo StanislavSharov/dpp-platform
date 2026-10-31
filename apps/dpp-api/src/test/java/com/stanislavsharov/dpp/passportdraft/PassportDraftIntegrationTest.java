@@ -122,7 +122,7 @@ class PassportDraftIntegrationTest {
         mvc = MockMvcBuilders.standaloneSetup(
                 new PassportDraftController(drafts, new PassportDraftMapper(), new PassportMapper()),
                 new ProductPassportDraftController(drafts, new PassportDraftMapper()),
-                new PassportController(passportService, new PassportMapper()))
+                new PassportController(passportService, new PassportMapper(), new com.stanislavsharov.dpp.passport.qr.QrCodeService(), "https://example.com"))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
