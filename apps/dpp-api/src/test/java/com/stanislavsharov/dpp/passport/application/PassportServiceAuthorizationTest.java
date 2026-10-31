@@ -85,9 +85,11 @@ class PassportServiceAuthorizationTest {
         assertEquals(List.of(passport), service.findAll(organizationId));
         if (role == MembershipRole.VIEWER) {
             assertThrows(AccessDeniedException.class, () -> service.create(organizationId, productId));
+            assertThrows(AccessDeniedException.class, () -> service.getOrCreate(organizationId, productId));
             verify(repository, never()).saveAndFlush(any());
         } else {
             assertSame(product, service.create(organizationId, productId).getProduct());
+            assertSame(passport, service.getOrCreate(organizationId, productId));
         }
         if (role == MembershipRole.OWNER || role == MembershipRole.ADMIN) {
             service.delete(organizationId, id);
@@ -103,6 +105,7 @@ class PassportServiceAuthorizationTest {
     @Test
     void nonMemberCannotAccessAnyOperation() {
         assertThrows(AccessDeniedException.class, () -> service.create(organizationId, productId));
+        assertThrows(AccessDeniedException.class, () -> service.getOrCreate(organizationId, productId));
         assertThrows(AccessDeniedException.class, () -> service.findById(organizationId, id));
         assertThrows(AccessDeniedException.class, () -> service.findByProductId(organizationId, productId));
         assertThrows(AccessDeniedException.class, () -> service.findAll(organizationId));

@@ -388,6 +388,26 @@ class PassportDraftIntegrationTest {
     }
 
     @Test
+    void createRejectsDuplicateWhileGetOrCreateReturnsSameContainer() {
+        Passport created = passportService.create(organizationId, freshProductId);
+        assertEquals(com.stanislavsharov.dpp.passport.domain.PassportStatus.DRAFT, created.getStatus());
+        assertStatus(409, () -> passportService.create(organizationId, freshProductId));
+        Passport existing = passportService.getOrCreate(organizationId, freshProductId);
+        assertEquals(created.getId(), existing.getId());
+        assertEquals(created.getVersion(), existing.getVersion());
+        assertEquals(0, draftRepository.countByPassport_Id(created.getId()));
+    }
+
+    @Test
+    void getOrCreateCreatesMissingContainerWithoutDraftsOrPublication() {
+        Passport created = passportService.getOrCreate(organizationId, freshProductId);
+        assertEquals(created.getId(), passportService.getOrCreate(organizationId, freshProductId).getId());
+        assertNull(created.getPublishedData());
+        assertNull(created.getPublishedAt());
+        assertEquals(0, draftRepository.countByPassport_Id(created.getId()));
+    }
+
+    @Test
     void concurrentValidationAndUpdateCannotLoseValidationState() throws Exception {
         PassportDraft draft = create(VALID);
         assertEquals(Set.of(200, 409), new HashSet<>(race(

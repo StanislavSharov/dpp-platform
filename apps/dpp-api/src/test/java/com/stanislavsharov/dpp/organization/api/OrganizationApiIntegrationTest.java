@@ -10,7 +10,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
@@ -42,19 +41,21 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
 @Execution(ExecutionMode.SAME_THREAD)
-class OrganizationApiIntegrationTest {
+class OrganizationApiIntegrationTest extends com.stanislavsharov.dpp.support.IsolatedApplicationTest {
     private static final String URL = "/api/organizations";
 
     @Container
     @ServiceConnection
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6-alpine");
 
-    @Autowired
     private MockMvc mvc;
+    @Autowired private org.springframework.security.web.FilterChainProxy springSecurityFilterChain;
+    @Autowired private com.stanislavsharov.dpp.common.security.jwt.JwtTokenService tokens;
+    @Autowired private org.springframework.web.context.WebApplicationContext context;
+    @Autowired private com.stanislavsharov.dpp.user.persistence.UserRepository users;
     @Autowired
     private ObjectMapper objectMapper;
     @Autowired
@@ -66,7 +67,16 @@ class OrganizationApiIntegrationTest {
     // through the real service proxy. JDBC assertions read committed PostgreSQL data.
     @BeforeEach
     void cleanDatabase() {
+        jdbc.update("DELETE FROM memberships");
         jdbc.update("DELETE FROM organizations");
+        users.deleteAll();
+        var user = new com.stanislavsharov.dpp.user.domain.User("owner@example.com", "test-hash");
+        user.verifyEmail(Instant.now());
+        UUID userId = users.saveAndFlush(user).getId();
+        mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(springSecurityFilterChain)
+                .defaultRequest(get("/").header("Authorization", "Bearer " + tokens.generateAccessToken(userId)))
+                .build();
     }
 
     @Test
@@ -103,12 +113,12 @@ class OrganizationApiIntegrationTest {
         assertEquals(0, count());
         mvc.perform(get(URL)).andExpect(status().isOk()).andExpect(content().json("[]"));
         mvc.perform(get(URL + "/{id}", created.id()))
-                .andExpect(apiError(404, "ORGANIZATION_NOT_FOUND"));
+                .andExpect(apiError(403, "ACCESS_DENIED"));
         mvc.perform(put(URL + "/{id}", created.id()).contentType(MediaType.APPLICATION_JSON)
                         .content(body("Deleted", "deleted")))
-                .andExpect(apiError(404, "ORGANIZATION_NOT_FOUND"));
+                .andExpect(apiError(403, "ACCESS_DENIED"));
         mvc.perform(delete(URL + "/{id}", created.id()))
-                .andExpect(apiError(404, "ORGANIZATION_NOT_FOUND"));
+                .andExpect(apiError(403, "ACCESS_DENIED"));
         assertEquals(0, count());
 
         OrganizationResponse recreated = create("Recreated", "dpp-europe");
@@ -173,14 +183,13 @@ class OrganizationApiIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"GET", "PUT", "DELETE"})
-    void unknownIdReturnsNotFoundAndDoesNotChangeOtherRecords(String method) throws Exception {
+    void unknownIdIsForbiddenWithoutMembershipAndDoesNotChangeOtherRecords(String method) throws Exception {
         OrganizationResponse existing = create("Existing", "existing");
         DatabaseOrganization original = stored(existing.id());
         UUID unknownId = UUID.randomUUID();
         mvc.perform(request(HttpMethod.valueOf(method), URL + "/{id}", unknownId)
                         .contentType(MediaType.APPLICATION_JSON).content(body("Missing", "missing")))
-                .andExpect(apiError(404, "ORGANIZATION_NOT_FOUND"))
-                .andExpect(jsonPath("$.message").value("Organization not found: " + unknownId));
+                .andExpect(apiError(403, "ACCESS_DENIED"));
         assertEquals(1, count());
         assertEquals(original, stored(existing.id()));
     }
