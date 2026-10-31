@@ -106,4 +106,15 @@ public class PassportService {
         passportRepository.delete(passport);
         passportRepository.flush();
     }
+
+    @Transactional(readOnly = true)
+    public Passport findPublished(UUID passportId) {
+        requireId(passportId, "passportId");
+        Passport passport = passportRepository.findWithPublishedDetailsById(passportId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Published passport not found"));
+        if (passport.getStatus() != PassportStatus.PUBLISHED || !passport.hasPublishedData()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Published passport not found");
+        }
+        return passport;
+    }
 }

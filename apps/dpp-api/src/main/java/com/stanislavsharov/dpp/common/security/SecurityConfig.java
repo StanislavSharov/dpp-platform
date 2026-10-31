@@ -23,6 +23,7 @@ public class SecurityConfig {
                         "/api/auth/login",
                         "/api/auth/verify-email"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/public/passports/{passportId}").permitAll()
                 .anyRequest().authenticated()
         );
 

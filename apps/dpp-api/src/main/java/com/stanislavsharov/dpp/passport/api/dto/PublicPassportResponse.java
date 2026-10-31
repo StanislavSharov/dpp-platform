@@ -1,4 +1,13 @@
 package com.stanislavsharov.dpp.passport.api.dto;
 
-public class PublicPassportResponse {
-}
+import java.util.UUID;
+import java.util.Map;
+import java.time.Instant;
+
+public record PublicPassportResponse(
+        UUID id,
+        UUID productId,
+        UUID publishedSchemaVersionId,
+        Map<String, Object> publishedData,
+        Instant publishedAt
+) {}

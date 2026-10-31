@@ -151,6 +151,29 @@ class PassportDraftIntegrationTest {
 
     private Passport current() { return passportService.findById(organizationId, passportId); }
 
+    @Test
+    void publicResponseWorksAfterTransactionAndExcludesUnpublishedPassports() throws Exception {
+        var publicMvc = MockMvcBuilders.standaloneSetup(new PublicPassportController(passportService, new PassportMapper()))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        String path = "/api/public/passports/" + passportId;
+        publicMvc.perform(get(path)).andExpect(status().isNotFound());
+        PassportDraft draft = create(VALID);
+        var validated = drafts.validateDraft(organizationId, passportId, draft.getId(), draft.getVersion());
+        publicMvc.perform(get(path)).andExpect(status().isNotFound());
+        drafts.publishDraft(organizationId, passportId, draft.getId(), validated.version());
+        SecurityContextHolder.clearContext();
+        Passport detached = passportService.findPublished(passportId);
+        assertTrue(org.hibernate.Hibernate.isInitialized(detached.getProduct()));
+        assertTrue(org.hibernate.Hibernate.isInitialized(detached.getPublishedSchemaVersion()));
+        publicMvc.perform(get(path)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.publishedData.capacityAh").value(100))
+                .andExpect(jsonPath("$.publishedSchemaVersionId").value(schemaVersionId.toString()))
+                .andExpect(jsonPath("$.publishedAt").isNotEmpty())
+                .andExpect(jsonPath("$.version").doesNotExist())
+                .andExpect(jsonPath("$.drafts").doesNotExist());
+        publicMvc.perform(get("/api/public/passports/" + UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
     private void assertStatus(int expected, org.junit.jupiter.api.function.Executable action) {
         assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
     }
