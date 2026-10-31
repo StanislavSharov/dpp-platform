@@ -3,6 +3,7 @@ package com.stanislavsharov.dpp.passport.api;
 import com.stanislavsharov.dpp.passport.api.dto.CreatePassportRequest;
 import com.stanislavsharov.dpp.passport.api.dto.PassportResponse;
 import com.stanislavsharov.dpp.passport.application.PassportService;
+import com.stanislavsharov.dpp.passport.qr.QrCodeService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,5 +49,10 @@ public class PassportController {
     public ResponseEntity<Void> delete(@RequestParam UUID organizationId, @PathVariable UUID id) {
         service.delete(organizationId, id);
         return ResponseEntity.noContent().build();
+    }
+    @GetMapping("/{id}/qr")
+    public ResponseEntity<PassportResponse> getQrCode (@PathVariable UUID id) {
+        service.findPublished(id);
+
     }
 }
