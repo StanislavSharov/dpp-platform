@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
 
-/** Defensive copies of JSON objects; this does not validate a JSON Schema. */
 public final class JsonObjects {
     private JsonObjects() {}
 
