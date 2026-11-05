@@ -39,28 +39,19 @@ public class JwtTokenService {
 
     public String generateAccessToken(UUID userId) {
         requireId(userId, "userId");
-
-        // 1. Get current time
-
         Instant now = Instant.now();
         Instant expiredAt = now.plus(accessTokenTtl);
-        // 2. Create JWT claims
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .audience(List.of(audience))
                 .subject(userId.toString())
                 .issuedAt(now)
                 .expiresAt(expiredAt)
-                // .claim("scope", "ROLE_USER")
                 .build();
-        // 3. Create signing header
 
         JwsHeader jwsHeader = JwsHeader.with(SignatureAlgorithm.RS256).build();
-        // 4. Encode JWT
 
         JwtEncoderParameters parameters = JwtEncoderParameters.from(jwsHeader, claims);
-
-        // 5. Return token string
 
         return jwtEncoder.encode(parameters).getTokenValue();
     }
