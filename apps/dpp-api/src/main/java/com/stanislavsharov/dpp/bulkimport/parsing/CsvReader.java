@@ -32,7 +32,8 @@ public class CsvReader {
         }
         return result.header();
     }
-    public List<CsvRowResult> readTwoRows(
+    /** Returns the header and at most sampleSize data records; closes the supplied stream. */
+    public CsvReadResult readSampleRows(
             InputStream input,
             int sampleSize
     ) throws IOException {
@@ -40,24 +41,30 @@ public class CsvReader {
         if (sampleSize <= 0) {
             throw new IllegalArgumentException("sampleSize must be positive");
         }
-        try (var reader = new PushbackReader(new InputStreamReader(input,
-                StandardCharsets.UTF_8.newDecoder()), 1)) {
+        try (var reader = new PushbackReader(new InputStreamReader(input, StandardCharsets.UTF_8.newDecoder()), 1)) {
             int firstCharacter = reader.read();
             if (firstCharacter != -1 && firstCharacter != '\uFEFF') {
                 reader.unread(firstCharacter);
             }
             try (var parser = FORMAT.parse(reader)) {
                 var records = parser.iterator();
-                if (!records.hasNext()) return List.of();
-                int expectedColumns = records.next().size();
+                if (!records.hasNext()) {
+                    return new CsvReadResult(new CsvHeaderResult(List.of(), List.of(
+                            new CsvHeaderError("EMPTY_FILE", null, "CSV file has no header record"))),
+                            List.of(), List.of());
+                }
+                CsvHeaderResult header = validateHeader(records.next());
+                int expectedColumns = header.headers().size();
                 List<CsvRowResult> rows = new ArrayList<>();
                 while (rows.size() < sampleSize && records.hasNext()) {
                     rows.add(validateRow(records.next(), expectedColumns));
                 }
-                return List.copyOf(rows);
+                return new CsvReadResult(header, rows, List.of());
             }
         } catch (UncheckedIOException exception) {
-            throw exception.getCause();
+            return handleReadFailure(exception.getCause());
+        } catch (IOException exception) {
+            return handleReadFailure(exception);
         }
     }
 

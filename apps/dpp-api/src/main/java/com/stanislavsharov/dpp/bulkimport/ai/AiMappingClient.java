@@ -7,5 +7,5 @@ import java.util.Map;
 
 public interface AiMappingClient {
 
-    AiMappingResponse suggest(List<String> csvHeaders, List<String> availableFields, List<Map<String, String>> sampleRows);
+    AiMappingResponse suggest(Map<String, List<String>> columns, List<String> availableFields);
 }

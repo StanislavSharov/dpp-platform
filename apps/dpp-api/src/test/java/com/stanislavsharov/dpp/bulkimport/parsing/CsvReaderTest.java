@@ -13,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class CsvReaderTest {
     @Test
     void sampleSkipsHeaderAndDoesNotParseRecordsBeyondLimit() throws Exception {
-        var rows = new CsvReader().readTwoRows(stream("\uFEFFid,name\n1,\"first\nname\"\n2,second\n\"broken"), 2);
+        var result = new CsvReader().readSampleRows(stream("\uFEFFid,name\n1,\"first\nname\"\n2,second\n\"broken"), 2);
+        assertEquals(List.of("id", "name"), result.header().headers());
+        var rows = result.rows();
         assertEquals(2, rows.size());
         assertEquals(List.of("1", "first\nname"), rows.getFirst().values());
         assertEquals(2, rows.getFirst().rowNumber());
@@ -23,13 +25,16 @@ class CsvReaderTest {
 
     @Test
     void sampleHandlesShortFilesAndReportsColumnMismatch() throws Exception {
-        assertTrue(new CsvReader().readTwoRows(stream(""), 2).isEmpty());
-        assertTrue(new CsvReader().readTwoRows(stream("a,b\n"), 2).isEmpty());
-        var rows = new CsvReader().readTwoRows(stream("a,b\nonlyOne"), 5);
+        assertEquals("EMPTY_FILE", new CsvReader().readSampleRows(stream(""), 2).header().errors().getFirst().code());
+        var headerOnly = new CsvReader().readSampleRows(stream("a,b\n"), 2);
+        assertEquals(List.of("a", "b"), headerOnly.header().headers());
+        assertTrue(headerOnly.rows().isEmpty());
+        var rows = new CsvReader().readSampleRows(stream("a,b\nonlyOne"), 5).rows();
         assertEquals(1, rows.size());
         assertEquals("COLUMN_COUNT_MISMATCH", rows.getFirst().errors().getFirst().code());
-        assertThrows(IllegalArgumentException.class, () -> new CsvReader().readTwoRows(stream("a"), 0));
-        assertThrows(IOException.class, () -> new CsvReader().readTwoRows(stream("a\n\"broken"), 1));
+        assertThrows(IllegalArgumentException.class, () -> new CsvReader().readSampleRows(stream("a"), 0));
+        assertEquals("MALFORMED_CSV", new CsvReader().readSampleRows(stream("a\n\"broken"), 1).errors().getFirst().code());
+        assertFalse(new CsvReader().readSampleRows(stream("a,a\n1,2"), 1).valid());
     }
 
     private final CsvReader reader = new CsvReader();
