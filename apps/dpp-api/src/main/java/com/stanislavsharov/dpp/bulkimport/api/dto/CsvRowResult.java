@@ -1,4 +1,4 @@
-package com.stanislavsharov.dpp.bulkimport.dto;
+package com.stanislavsharov.dpp.bulkimport.api.dto;
 
 import java.util.List;
 

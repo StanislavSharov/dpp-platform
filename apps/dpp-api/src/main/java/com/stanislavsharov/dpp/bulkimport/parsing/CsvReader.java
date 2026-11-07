@@ -1,6 +1,6 @@
 package com.stanislavsharov.dpp.bulkimport.parsing;
 
-import com.stanislavsharov.dpp.bulkimport.dto.*;
+import com.stanislavsharov.dpp.bulkimport.api.dto.*;
 import org.apache.commons.csv.CSVException;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
