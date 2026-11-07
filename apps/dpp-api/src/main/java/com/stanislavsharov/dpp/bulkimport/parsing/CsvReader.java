@@ -32,13 +32,35 @@ public class CsvReader {
         }
         return result.header();
     }
+    public List<CsvRowResult> readTwoRows(
+            InputStream input,
+            int sampleSize
+    ) throws IOException {
+        Objects.requireNonNull(input, "input cannot be null");
+        if (sampleSize <= 0) {
+            throw new IllegalArgumentException("sampleSize must be positive");
+        }
+        try (var reader = new PushbackReader(new InputStreamReader(input,
+                StandardCharsets.UTF_8.newDecoder()), 1)) {
+            int firstCharacter = reader.read();
+            if (firstCharacter != -1 && firstCharacter != '\uFEFF') {
+                reader.unread(firstCharacter);
+            }
+            try (var parser = FORMAT.parse(reader)) {
+                var records = parser.iterator();
+                if (!records.hasNext()) return List.of();
+                int expectedColumns = records.next().size();
+                List<CsvRowResult> rows = new ArrayList<>();
+                while (rows.size() < sampleSize && records.hasNext()) {
+                    rows.add(validateRow(records.next(), expectedColumns));
+                }
+                return List.copyOf(rows);
+            }
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+    }
 
-    /**
-     * Second pass: parses the entire reopened UTF-8 file and closes the supplied stream.
-     * The first logical record is the header; subsequent records retain their original values.
-     * All records are held in memory. A syntax/encoding failure returns no partial import data.
-     * Callers must inspect valid() before mapping/importing; business validation is separate.
-     */
     public CsvReadResult readRows(InputStream input) throws IOException {
         return read(input, false);
     }

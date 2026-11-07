@@ -38,7 +38,6 @@ public class BulkImportService {
         return csvReader.readHeaders(input);
     }
 
-    /** Second import pass. Creates Products, Passport containers and drafts in one transaction. */
     @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")
     @Transactional(rollbackFor = IOException.class)
     public List<BulkImportRowResponse> create(UUID organizationId, UUID categoryId, UUID schemaVersionId,
@@ -116,7 +115,6 @@ public class BulkImportService {
         for (var row : prepared) {
             Product product = productService.createProduct(authentication, organizationId, categoryId,
                     row.identifier(), row.name(), null);
-            // Identifier fits the draft's 120-character title limit without truncating the product name.
             var draft = draftService.createForProduct(organizationId, product.getId(), schemaVersionId,
                     row.identifier(), row.data());
             result.add(new BulkImportRowResponse(product.getId(), draft.getPassport().getId(),

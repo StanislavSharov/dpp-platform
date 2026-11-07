@@ -24,8 +24,7 @@ public class BulkImportController {
     }
 
     @PostMapping(value = "/headers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<CsvHeaderResult> readHeaders(
-            @RequestParam UUID organizationId, @RequestPart("file") MultipartFile file) throws IOException {
+    public ResponseEntity<CsvHeaderResult> readHeaders(@RequestParam UUID organizationId, @RequestPart("file") MultipartFile file) throws IOException {
         try (var input = file.getInputStream()) {
             return ResponseEntity.ok(service.readHeaders(organizationId, input));
         }

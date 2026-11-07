@@ -11,6 +11,27 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CsvReaderTest {
+    @Test
+    void sampleSkipsHeaderAndDoesNotParseRecordsBeyondLimit() throws Exception {
+        var rows = new CsvReader().readTwoRows(stream("\uFEFFid,name\n1,\"first\nname\"\n2,second\n\"broken"), 2);
+        assertEquals(2, rows.size());
+        assertEquals(List.of("1", "first\nname"), rows.getFirst().values());
+        assertEquals(2, rows.getFirst().rowNumber());
+        assertEquals(3, rows.getLast().rowNumber());
+        assertThrows(UnsupportedOperationException.class, () -> rows.clear());
+    }
+
+    @Test
+    void sampleHandlesShortFilesAndReportsColumnMismatch() throws Exception {
+        assertTrue(new CsvReader().readTwoRows(stream(""), 2).isEmpty());
+        assertTrue(new CsvReader().readTwoRows(stream("a,b\n"), 2).isEmpty());
+        var rows = new CsvReader().readTwoRows(stream("a,b\nonlyOne"), 5);
+        assertEquals(1, rows.size());
+        assertEquals("COLUMN_COUNT_MISMATCH", rows.getFirst().errors().getFirst().code());
+        assertThrows(IllegalArgumentException.class, () -> new CsvReader().readTwoRows(stream("a"), 0));
+        assertThrows(IOException.class, () -> new CsvReader().readTwoRows(stream("a\n\"broken"), 1));
+    }
+
     private final CsvReader reader = new CsvReader();
     private ByteArrayInputStream stream(String text) {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
