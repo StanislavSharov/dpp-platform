@@ -1,6 +1,9 @@
 package com.stanislavsharov.dpp.bulkimport.application;
 
 import com.stanislavsharov.dpp.bulkimport.parsing.CsvReader;
+import com.stanislavsharov.dpp.bulkimport.api.dto.BulkImportRowResponse;
+import com.stanislavsharov.dpp.bulkimport.api.dto.CsvHeaderResult;
+import com.stanislavsharov.dpp.passportdraft.application.PassportDraftService;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import com.stanislavsharov.dpp.product.application.ProductService;
 import com.stanislavsharov.dpp.product.domain.Product;
@@ -20,18 +23,29 @@ public class BulkImportService {
     private final CsvReader csvReader;
     private final ProductService productService;
 
-    public BulkImportService(CsvReader csvReader, ProductService productService) {
+    private final PassportDraftService draftService;
+
+    public BulkImportService(CsvReader csvReader, ProductService productService, PassportDraftService draftService) {
         this.csvReader = csvReader;
         this.productService = productService;
+        this.draftService = draftService;
     }
 
-    /** Second import pass. Creates Products atomically; data is prepared for future draft creation. */
+    @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")
+    public CsvHeaderResult readHeaders(UUID organizationId, InputStream input) throws IOException {
+        requireId(organizationId, "organizationId");
+        if (input == null) throw new InvalidParameterException("CSV input cannot be null");
+        return csvReader.readHeaders(input);
+    }
+
+    /** Second import pass. Creates Products, Passport containers and drafts in one transaction. */
     @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")
     @Transactional(rollbackFor = IOException.class)
-    public List<ImportedProduct> create(UUID organizationId, UUID categoryId,
+    public List<BulkImportRowResponse> create(UUID organizationId, UUID categoryId, UUID schemaVersionId,
                                         Map<String, String> mapping, InputStream input) throws IOException {
         requireId(organizationId, "organizationId");
         requireId(categoryId, "categoryId");
+        requireId(schemaVersionId, "schemaVersionId");
         if (mapping == null || mapping.isEmpty()) {
             throw new InvalidParameterException("Mapping cannot be empty");
         }
@@ -97,20 +111,18 @@ public class BulkImportService {
             prepared.add(new PreparedProduct(row.rowNumber(), identifier, name, data));
         }
 
-        List<ImportedProduct> result = new ArrayList<>(prepared.size());
+        List<BulkImportRowResponse> result = new ArrayList<>(prepared.size());
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         for (var row : prepared) {
             Product product = productService.createProduct(authentication, organizationId, categoryId,
                     row.identifier(), row.name(), null);
-            result.add(new ImportedProduct(row.rowNumber(), product, row.data()));
+            // Identifier fits the draft's 120-character title limit without truncating the product name.
+            var draft = draftService.createForProduct(organizationId, product.getId(), schemaVersionId,
+                    row.identifier(), row.data());
+            result.add(new BulkImportRowResponse(product.getId(), draft.getPassport().getId(),
+                    draft.getId(), row.rowNumber()));
         }
         return List.copyOf(result);
-    }
-
-    public record ImportedProduct(long rowNumber, Product product, Map<String, Object> data) {
-        public ImportedProduct {
-            data = Collections.unmodifiableMap(new LinkedHashMap<>(data));
-        }
     }
 
     private record PreparedProduct(long rowNumber, String identifier, String name, Map<String, Object> data) {}
