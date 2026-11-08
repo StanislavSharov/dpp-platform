@@ -53,23 +53,42 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
     @Test
     void mappingSuggestionUsesServerTargetsAndChecksMembership() throws Exception {
         var columns = Map.of("SKU", List.of("A"));
-        org.mockito.Mockito.when(mappingClient.suggest(columns, List.of("product.identifier", "product.name")))
+        org.mockito.Mockito.when(mappingClient.suggest(columns, List.of("product.identifier", "product.name", "passport.capacityAh")))
                 .thenReturn(new com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingResponse(
                         List.of(new com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingSuggestion("SKU", "product.identifier")), List.of()));
         var mapper = JsonMapper.builder().build();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bulk-imports/mapping/suggest")
                         .header("Authorization", "Bearer " + token).contentType("application/json")
-                        .content(mapper.writeValueAsString(Map.of("organizationId", organizationId, "columns", columns))))
+                        .content(mapper.writeValueAsString(Map.of("organizationId", organizationId, "categoryId", categoryId, "schemaVersionId", schemaVersionId, "columns", columns))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.suggestions[0].target").value("product.identifier"));
+        org.mockito.Mockito.verify(mappingClient).suggest(columns,
+                List.of("product.identifier", "product.name", "passport.capacityAh"));
         org.mockito.Mockito.clearInvocations(mappingClient);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bulk-imports/mapping/suggest")
                         .header("Authorization", "Bearer " + token).contentType("application/json")
-                        .content(mapper.writeValueAsString(Map.of("organizationId", UUID.randomUUID(), "columns", columns))))
+                        .content(mapper.writeValueAsString(Map.of("organizationId", UUID.randomUUID(), "categoryId", categoryId, "schemaVersionId", schemaVersionId, "columns", columns))))
                 .andExpect(status().isForbidden());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bulk-imports/mapping/suggest")
                         .header("Authorization", "Bearer " + token).contentType("application/json")
-                        .content(mapper.writeValueAsString(Map.of("organizationId", organizationId, "columns", Map.of()))))
+                        .content(mapper.writeValueAsString(Map.of("organizationId", organizationId, "categoryId", categoryId, "schemaVersionId", schemaVersionId, "columns", Map.of()))))
                 .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(mappingClient);
+    }
+
+    @Test
+    void mappingRejectsMissingVersionAndCategoryMismatchBeforeCallingAi() throws Exception {
+        var mapper = JsonMapper.builder().build();
+        for (int scenario = 0; scenario < 3; scenario++) {
+            var request = new HashMap<String, Object>();
+            request.put("organizationId", organizationId);
+            request.put("categoryId", scenario == 0 ? UUID.randomUUID() : categoryId);
+            if (scenario != 2) request.put("schemaVersionId", scenario == 1 ? UUID.randomUUID() : schemaVersionId);
+            request.put("columns", Map.of("Capacity", List.of("100")));
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bulk-imports/mapping/suggest")
+                            .header("Authorization", "Bearer " + token).contentType("application/json")
+                            .content(mapper.writeValueAsString(request)))
+                    .andExpect(status().is(scenario == 1 ? 404 : 400));
+        }
         org.mockito.Mockito.verifyNoInteractions(mappingClient);
     }
 

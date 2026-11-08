@@ -7,6 +7,8 @@ import java.util.UUID;
 
 public record AiMappingRequest(
         @NotNull UUID organizationId,
+        @NotNull UUID categoryId,
+        @NotNull UUID schemaVersionId,
         @NotEmpty @Size(max = 100)
         Map<@NotBlank String, @NotNull @Size(max = 10) List<@NotNull String>> columns
 ) {}

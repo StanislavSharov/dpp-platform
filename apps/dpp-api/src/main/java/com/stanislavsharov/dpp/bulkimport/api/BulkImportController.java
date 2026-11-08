@@ -40,7 +40,8 @@ public class BulkImportController {
 
     @PostMapping("/mapping/suggest")
     public ResponseEntity<AiMappingResponse> suggestMapping(@Valid @RequestBody AiMappingRequest request) {
-        return ResponseEntity.ok(aiMappingService.suggestMapping(request.organizationId(), request.columns()));
+        return ResponseEntity.ok(aiMappingService.suggestMapping(request.organizationId(), request.categoryId(),
+                request.schemaVersionId(), request.columns()));
     }
 
     @PostMapping(value = "/headers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
