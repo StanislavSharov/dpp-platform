@@ -66,7 +66,9 @@ public class BulkImportService {
             if (column == null || column.isBlank()) {
                 throw new InvalidParameterException("Mapping column cannot be blank");
             }
-            if (!"product.identifier".equals(target) && !"product.name".equals(target)) {
+            boolean passportTarget = target != null && target.startsWith("passport.")
+                    && !target.substring("passport.".length()).isBlank();
+            if (!"product.identifier".equals(target) && !"product.name".equals(target) && !passportTarget) {
                 throw new InvalidParameterException("Unsupported mapping target: " + target);
             }
             if (targets.putIfAbsent(target, column) != null) {
@@ -92,6 +94,16 @@ public class BulkImportService {
         }
         int identifierIndex = headers.indexOf(targets.get("product.identifier"));
         int nameIndex = headers.indexOf(targets.get("product.name"));
+        Set<String> jsonKeys = new HashSet<>();
+        for (int index = 0; index < headers.size(); index++) {
+            if (index == identifierIndex || index == nameIndex) continue;
+            String header = headers.get(index);
+            String target = mapping.get(header);
+            String key = target == null ? header : target.substring("passport.".length());
+            if (!jsonKeys.add(key)) {
+                throw new InvalidParameterException("Multiple CSV columns produce JSON field: " + key);
+            }
+        }
         List<PreparedProduct> prepared = new ArrayList<>();
         Set<String> identifiers = new HashSet<>();
         for (var row : csv.rows()) {
@@ -112,7 +124,22 @@ public class BulkImportService {
             Map<String, Object> data = new LinkedHashMap<>();
             for (int index = 0; index < headers.size(); index++) {
                 if (index != identifierIndex && index != nameIndex) {
-                    data.put(headers.get(index), row.values().get(index));
+                    String header = headers.get(index);
+                    String target = mapping.get(header);
+                    String value = row.values().get(index);
+                    String key = target == null ? header : target.substring("passport.".length());
+                    Object jsonValue = value;
+                    // Convert only mapped values with JSON number syntax; preserve other CSV text.
+                    String number = value.strip();
+                    if (target != null && number.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")) {
+                        try {
+                            jsonValue = new java.math.BigDecimal(number);
+                        } catch (NumberFormatException exception) {
+                            throw new InvalidParameterException("CSV record " + row.rowNumber()
+                                    + ": invalid number in column " + header);
+                        }
+                    }
+                    data.put(key, jsonValue);
                 }
             }
             prepared.add(new PreparedProduct(row.rowNumber(), identifier, name, data));

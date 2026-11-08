@@ -9,7 +9,9 @@ import org.springframework.stereotype.Component;
 public class PassportMapper {
     public PublicPassportResponse toPublicResponse(Passport entity) {
         return new PublicPassportResponse(
-                entity.getId(), entity.getProduct().getId(), entity.getPublishedSchemaVersion().getId(),
+                entity.getId(), entity.getProduct().getId(),
+                entity.getProduct().getIdentifier(), entity.getProduct().getName(),
+                entity.getPublishedSchemaVersion().getId(),
                 entity.getPublishedData(), entity.getPublishedAt());
     }
 
