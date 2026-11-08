@@ -1,4 +1,12 @@
 package com.stanislavsharov.dpp.bulkimport.api.dto;
 
-public class AiMappingRequest {
-}
+import jakarta.validation.constraints.*;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public record AiMappingRequest(
+        @NotNull UUID organizationId,
+        @NotEmpty @Size(max = 100)
+        Map<@NotBlank String, @NotNull @Size(max = 10) List<@NotNull String>> columns
+) {}

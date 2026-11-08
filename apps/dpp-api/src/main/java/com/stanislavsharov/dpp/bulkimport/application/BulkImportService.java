@@ -3,6 +3,7 @@ package com.stanislavsharov.dpp.bulkimport.application;
 import com.stanislavsharov.dpp.bulkimport.parsing.CsvReader;
 import com.stanislavsharov.dpp.bulkimport.api.dto.BulkImportRowResponse;
 import com.stanislavsharov.dpp.bulkimport.api.dto.CsvHeaderResult;
+import com.stanislavsharov.dpp.bulkimport.api.dto.CsvReadResult;
 import com.stanislavsharov.dpp.passportdraft.application.PassportDraftService;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import com.stanislavsharov.dpp.product.application.ProductService;
@@ -36,6 +37,13 @@ public class BulkImportService {
         requireId(organizationId, "organizationId");
         if (input == null) throw new InvalidParameterException("CSV input cannot be null");
         return csvReader.readHeaders(input);
+    }
+
+    @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")
+    public CsvReadResult readPreview(UUID organizationId, InputStream input) throws IOException {
+        requireId(organizationId, "organizationId");
+        if (input == null) throw new InvalidParameterException("CSV input cannot be null");
+        return csvReader.readSampleRows(input, 2);
     }
 
     @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")

@@ -34,6 +34,45 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class BulkImportIntegrationTest extends IsolatedApplicationTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.stanislavsharov.dpp.bulkimport.ai.AiMappingClient mappingClient;
+
+    @Test
+    void previewReturnsHeadersAndTwoRowsWithoutImporting() throws Exception {
+        mvc.perform(multipart("/api/bulk-imports/preview")
+                        .file(new MockMultipartFile("file", "sample.csv", "text/csv",
+                                "SKU,Model\nA,First\nB,Second\nC,Third".getBytes(StandardCharsets.UTF_8)))
+                        .param("organizationId", organizationId.toString())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.header.headers[0]").value("SKU"))
+                .andExpect(jsonPath("$.rows.length()").value(2));
+        assertEquals(0L, products());
+    }
+
+    @Test
+    void mappingSuggestionUsesServerTargetsAndChecksMembership() throws Exception {
+        var columns = Map.of("SKU", List.of("A"));
+        org.mockito.Mockito.when(mappingClient.suggest(columns, List.of("product.identifier", "product.name")))
+                .thenReturn(new com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingResponse(
+                        List.of(new com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingSuggestion("SKU", "product.identifier")), List.of()));
+        var mapper = JsonMapper.builder().build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bulk-imports/mapping/suggest")
+                        .header("Authorization", "Bearer " + token).contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("organizationId", organizationId, "columns", columns))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.suggestions[0].target").value("product.identifier"));
+        org.mockito.Mockito.clearInvocations(mappingClient);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bulk-imports/mapping/suggest")
+                        .header("Authorization", "Bearer " + token).contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("organizationId", UUID.randomUUID(), "columns", columns))))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bulk-imports/mapping/suggest")
+                        .header("Authorization", "Bearer " + token).contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("organizationId", organizationId, "columns", Map.of()))))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(mappingClient);
+    }
+
     @Container @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
     @Autowired MockMvc mvc;

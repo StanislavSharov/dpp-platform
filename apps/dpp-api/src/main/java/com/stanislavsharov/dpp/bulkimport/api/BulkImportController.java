@@ -1,5 +1,10 @@
 package com.stanislavsharov.dpp.bulkimport.api;
 
+import com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingResponse;
+import com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingRequest;
+import com.stanislavsharov.dpp.bulkimport.api.dto.CsvReadResult;
+import com.stanislavsharov.dpp.bulkimport.application.AiMappingService;
+import jakarta.validation.Valid;
 import com.stanislavsharov.dpp.bulkimport.application.BulkImportService;
 import com.stanislavsharov.dpp.bulkimport.api.dto.BulkImportRowResponse;
 import com.stanislavsharov.dpp.bulkimport.api.dto.CsvHeaderResult;
@@ -18,9 +23,24 @@ import java.util.UUID;
 @RequestMapping("/api/bulk-imports")
 public class BulkImportController {
     private final BulkImportService service;
+    private final AiMappingService aiMappingService;
 
-    public BulkImportController(BulkImportService service) {
+    public BulkImportController(BulkImportService service, AiMappingService aiMappingService) {
         this.service = service;
+        this.aiMappingService = aiMappingService;
+    }
+
+    @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CsvReadResult> readPreview(
+            @RequestParam UUID organizationId, @RequestPart("file") MultipartFile file) throws IOException {
+        try (var input = file.getInputStream()) {
+            return ResponseEntity.ok(service.readPreview(organizationId, input));
+        }
+    }
+
+    @PostMapping("/mapping/suggest")
+    public ResponseEntity<AiMappingResponse> suggestMapping(@Valid @RequestBody AiMappingRequest request) {
+        return ResponseEntity.ok(aiMappingService.suggestMapping(request.organizationId(), request.columns()));
     }
 
     @PostMapping(value = "/headers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -41,4 +61,6 @@ public class BulkImportController {
                     .body(service.create(organizationId, categoryId, schemaVersionId, mapping, input));
         }
     }
+
+
 }
