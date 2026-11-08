@@ -8,6 +8,9 @@ import com.stanislavsharov.dpp.passportdraft.application.PassportDraftService;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import com.stanislavsharov.dpp.product.application.ProductService;
 import com.stanislavsharov.dpp.product.domain.Product;
+import com.stanislavsharov.dpp.passportschemaversion.persistence.PassportSchemaVersionRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -25,11 +28,14 @@ public class BulkImportService {
     private final ProductService productService;
 
     private final PassportDraftService draftService;
+    private final PassportSchemaVersionRepository schemaVersions;
 
-    public BulkImportService(CsvReader csvReader, ProductService productService, PassportDraftService draftService) {
+    public BulkImportService(CsvReader csvReader, ProductService productService, PassportDraftService draftService,
+                             PassportSchemaVersionRepository schemaVersions) {
         this.csvReader = csvReader;
         this.productService = productService;
         this.draftService = draftService;
+        this.schemaVersions = schemaVersions;
     }
 
     @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")
@@ -59,6 +65,14 @@ public class BulkImportService {
         if (input == null) {
             throw new InvalidParameterException("CSV input cannot be null");
         }
+        var schemaVersion = schemaVersions.findById(schemaVersionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Schema version not found"));
+        if (!schemaVersion.getSchema().getCategory().getId().equals(categoryId)) {
+            throw new InvalidParameterException("Schema version does not belong to the selected category");
+        }
+        Object declaredProperties = schemaVersion.getDefinition().get("properties");
+        Map<?, ?> properties = declaredProperties instanceof Map<?, ?> map ? map : Map.of();
+        Map<String, String> propertyTypes = new HashMap<>();
         Map<String, String> targets = new HashMap<>();
         for (var entry : mapping.entrySet()) {
             String column = entry.getKey();
@@ -67,12 +81,21 @@ public class BulkImportService {
                 throw new InvalidParameterException("Mapping column cannot be blank");
             }
             boolean passportTarget = target != null && target.startsWith("passport.")
-                    && !target.substring("passport.".length()).isBlank();
+                    && properties.containsKey(target.substring("passport.".length()));
             if (!"product.identifier".equals(target) && !"product.name".equals(target) && !passportTarget) {
                 throw new InvalidParameterException("Unsupported mapping target: " + target);
             }
             if (targets.putIfAbsent(target, column) != null) {
                 throw new InvalidParameterException("Multiple columns mapped to " + target);
+            }
+            if (passportTarget) {
+                String field = target.substring("passport.".length());
+                Object definition = properties.get(field);
+                Object type = definition instanceof Map<?, ?> property ? property.get("type") : null;
+                if (!(type instanceof String text) || !Set.of("string", "number", "integer", "boolean").contains(text)) {
+                    throw new InvalidParameterException("Unsupported or missing CSV mapping type for passport." + field);
+                }
+                propertyTypes.put(field, (String) type);
             }
         }
         if (!targets.containsKey("product.identifier") || !targets.containsKey("product.name")) {
@@ -85,6 +108,9 @@ public class BulkImportService {
         }
         if (!csv.header().valid()) {
             throw new InvalidParameterException(csv.header().errors().getFirst().message());
+        }
+        if (csv.rows().isEmpty()) {
+            throw new InvalidParameterException("CSV must contain at least one data row");
         }
         List<String> headers = csv.header().headers();
         for (String column : targets.values()) {
@@ -129,14 +155,25 @@ public class BulkImportService {
                     String value = row.values().get(index);
                     String key = target == null ? header : target.substring("passport.".length());
                     Object jsonValue = value;
-                    // Convert only mapped values with JSON number syntax; preserve other CSV text.
-                    String number = value.strip();
-                    if (target != null && number.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")) {
+                    if (target != null) {
+                        String type = propertyTypes.get(key);
                         try {
-                            jsonValue = new java.math.BigDecimal(number);
-                        } catch (NumberFormatException exception) {
+                            jsonValue = switch (type) {
+                                case "string" -> value;
+                                case "number" -> new java.math.BigDecimal(value.strip());
+                                case "integer" -> new java.math.BigDecimal(value.strip()).toBigIntegerExact();
+                                case "boolean" -> {
+                                    String bool = value.strip();
+                                    if (!"true".equals(bool) && !"false".equals(bool)) {
+                                        throw new IllegalArgumentException("Expected true or false");
+                                    }
+                                    yield Boolean.valueOf(bool);
+                                }
+                                default -> throw new IllegalArgumentException("Unsupported type");
+                            };
+                        } catch (IllegalArgumentException | ArithmeticException exception) {
                             throw new InvalidParameterException("CSV record " + row.rowNumber()
-                                    + ": invalid number in column " + header);
+                                    + ": column " + header + " must contain a valid " + type);
                         }
                     }
                     data.put(key, jsonValue);
