@@ -8,6 +8,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -69,6 +70,66 @@ public class BulkImportJob {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    protected BulkImportJob() {}
+
+    public BulkImportJob(Organization organization, UUID createdBy, UUID categoryId,
+                         UUID schemaVersionId, Map<String, String> mapping, String fileReference) {
+        this.organization = Objects.requireNonNull(organization, "organization cannot be null");
+        this.createdBy = Objects.requireNonNull(createdBy, "createdBy cannot be null");
+        this.categoryId = Objects.requireNonNull(categoryId, "categoryId cannot be null");
+        this.schemaVersionId = Objects.requireNonNull(schemaVersionId, "schemaVersionId cannot be null");
+        Objects.requireNonNull(mapping, "mapping cannot be null");
+        if (mapping.isEmpty()) {
+            throw new IllegalArgumentException("mapping cannot be empty");
+        }
+        this.mapping = Map.copyOf(mapping);
+        Objects.requireNonNull(fileReference, "fileReference cannot be null");
+        if (fileReference.isBlank()) {
+            throw new IllegalArgumentException("fileReference cannot be blank");
+        }
+        this.fileReference = fileReference;
+    }
+
+    public void markRunning(Instant leaseUntil) {
+        if (status != BulkImportStatus.QUEUED) {
+            throw new IllegalStateException("Only a QUEUED job can start running");
+        }
+        Objects.requireNonNull(leaseUntil, "leaseUntil cannot be null");
+        Instant now = Instant.now();
+        if (!leaseUntil.isAfter(now)) {
+            throw new IllegalArgumentException("leaseUntil must be in the future");
+        }
+        int nextAttemptCount = Math.incrementExact(attemptCount);
+        this.status = BulkImportStatus.RUNNING;
+        this.startedAt = now;
+        this.attemptCount = nextAttemptCount;
+        this.leaseUntil = leaseUntil;
+    }
+
+    public void markCompleted() {
+        if (status != BulkImportStatus.RUNNING) {
+            throw new IllegalStateException("Only a RUNNING job can be completed");
+        }
+        this.completedAt = Instant.now();
+        this.status = BulkImportStatus.COMPLETED;
+        this.leaseUntil = null;
+    }
+
+    public void markFailed(String errorCode) {
+        if (status != BulkImportStatus.RUNNING) {
+            throw new IllegalStateException("Only a RUNNING job can fail");
+        }
+        Objects.requireNonNull(errorCode, "errorCode cannot be null");
+        String normalizedErrorCode = errorCode.trim();
+        if (normalizedErrorCode.isBlank() || normalizedErrorCode.length() > 255) {
+            throw new IllegalArgumentException("errorCode must contain between 1 and 255 characters");
+        }
+        this.errorCode = normalizedErrorCode;
+        this.completedAt = Instant.now();
+        this.status = BulkImportStatus.FAILED;
+        this.leaseUntil = null;
+    }
 
     public UUID getId() {
         return id;
