@@ -35,7 +35,7 @@ public class BulkImportJob {
     @Column(name = "mapping", nullable = false, columnDefinition = "jsonb", updatable = false)
     private Map<String, String> mapping;
 
-    @Column(name = "file_reference", nullable = false, updatable = false)
+    @Column(name = "file_reference", nullable = false, updatable = false,length = 255)
     private String fileReference;
 
     @Enumerated(EnumType.STRING)
