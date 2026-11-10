@@ -42,7 +42,12 @@ class BulkImportJobServiceTest {
         when(versions.findById(schemaId)).thenReturn(Optional.of(new PassportSchemaVersion(
                 new PassportSchema(category, "test", "Test"), 1, Map.of())));
         when(storage.save(input)).thenReturn("saved.csv");
-        when(jobs.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(jobs.saveAndFlush(any())).thenAnswer(invocation -> {
+            BulkImportJob job = invocation.getArgument(0);
+            org.springframework.test.util.ReflectionTestUtils.setField(job, "id", schemaId);
+            org.springframework.test.util.ReflectionTestUtils.setField(job, "createdAt", java.time.Instant.EPOCH);
+            return job;
+        });
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(userId.toString(), "", List.of()));
         TransactionSynchronizationManager.initSynchronization();
@@ -56,10 +61,19 @@ class BulkImportJobServiceTest {
 
     @Test
     void savesQueuedJobWithAuthenticatedAuthorAndStorageReference() throws Exception {
-        BulkImportJob job = service.submit(organizationId, categoryId, schemaId, mapping, input);
-        assertEquals(userId, job.getCreatedBy());
-        assertEquals("saved.csv", job.getFileReference());
-        assertEquals(BulkImportStatus.QUEUED, job.getStatus());
+        var response = service.submit(organizationId, categoryId, schemaId, mapping, input);
+        assertEquals(schemaId, response.id());
+        assertEquals(java.time.Instant.EPOCH, response.createdAt());
+        assertEquals(BulkImportStatus.QUEUED, response.status());
+        assertEquals(0, response.processedRows());
+        assertNull(response.totalRows());
+        assertNull(response.errorCode());
+        assertNull(response.startedAt());
+        assertNull(response.completedAt());
+        var saved = org.mockito.ArgumentCaptor.forClass(BulkImportJob.class);
+        verify(jobs).saveAndFlush(saved.capture());
+        assertEquals(userId, saved.getValue().getCreatedBy());
+        assertEquals("saved.csv", saved.getValue().getFileReference());
         complete(TransactionSynchronization.STATUS_COMMITTED);
         verify(storage, never()).delete(anyString());
     }
@@ -74,7 +88,7 @@ class BulkImportJobServiceTest {
     @Test
     void repositoryFailureRetainsOriginalExceptionAndRegistersCleanup() throws Exception {
         var failure = new IllegalStateException("Database failure");
-        when(jobs.save(any())).thenThrow(failure);
+        doThrow(failure).when(jobs).saveAndFlush(any());
         assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> service.submit(organizationId, categoryId, schemaId, mapping, input)));
         complete(TransactionSynchronization.STATUS_ROLLED_BACK);

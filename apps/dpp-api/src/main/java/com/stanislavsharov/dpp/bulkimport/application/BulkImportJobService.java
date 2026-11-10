@@ -1,6 +1,7 @@
 package com.stanislavsharov.dpp.bulkimport.application;
 
 import com.stanislavsharov.dpp.bulkimport.domain.BulkImportJob;
+import com.stanislavsharov.dpp.bulkimport.api.dto.BulkImportJobResponse;
 import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
 import com.stanislavsharov.dpp.bulkimport.storage.ImportFileStorage;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
@@ -44,7 +45,7 @@ public class BulkImportJobService {
 
     @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")
     @Transactional(rollbackFor = IOException.class)
-    public BulkImportJob submit(UUID organizationId, UUID categoryId, UUID schemaVersionId,
+    public BulkImportJobResponse submit(UUID organizationId, UUID categoryId, UUID schemaVersionId,
                                 Map<String, String> mapping, InputStream input) throws IOException {
         requireId(organizationId, "organizationId");
         requireId(categoryId, "categoryId");
@@ -104,8 +105,11 @@ public class BulkImportJobService {
                 }
             });
             cleanupRegistered = true;
-            return jobs.save(new BulkImportJob(organization, createdBy, categoryId,
+            var job = jobs.saveAndFlush(new BulkImportJob(organization, createdBy, categoryId,
                     schemaVersionId, confirmedMapping, fileReference));
+            return new BulkImportJobResponse(job.getId(), job.getStatus(), job.getTotalRows(),
+                    job.getProcessedRows(), job.getErrorCode(), job.getCreatedAt(),
+                    job.getStartedAt(), job.getCompletedAt());
         } catch (RuntimeException exception) {
             if (!cleanupRegistered) {
                 try {

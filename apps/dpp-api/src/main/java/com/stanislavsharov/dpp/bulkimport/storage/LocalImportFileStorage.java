@@ -12,12 +12,16 @@ import java.nio.file.LinkOption;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 import java.util.UUID;
+import java.time.Instant;
+import java.util.function.Predicate;
+import java.nio.file.attribute.BasicFileAttributes;
 
 
 @Service
 public class LocalImportFileStorage implements ImportFileStorage {
 
     private final Path rootDirectory;
+    private final Instant startedAt = Instant.now();
 
     public LocalImportFileStorage(
             @Value("${app.import.storage-directory:./data/imports}")
@@ -82,6 +86,32 @@ public class LocalImportFileStorage implements ImportFileStorage {
         Path file = resolveReference(fileReference);
         Files.deleteIfExists(file);
 
+    }
+
+    public int deleteAbandonedFiles(Instant olderThan, Predicate<String> hasJob) throws IOException {
+        Objects.requireNonNull(olderThan, "olderThan cannot be null");
+        Objects.requireNonNull(hasJob, "hasJob cannot be null");
+        Instant cutoff = olderThan.isBefore(startedAt) ? olderThan : startedAt;
+        if (Files.notExists(rootDirectory)) return 0;
+        int deleted = 0;
+        try (var files = Files.newDirectoryStream(rootDirectory)) {
+            for (Path file : files) {
+                String name = file.getFileName().toString();
+                boolean csv = name.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.csv");
+                boolean temporary = name.matches("upload-[0-9]+\\.tmp");
+                if (!csv && !temporary) continue;
+                BasicFileAttributes attributes;
+                try {
+                    attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                } catch (java.nio.file.NoSuchFileException exception) {
+                    continue;
+                }
+                if (!attributes.isRegularFile() || !attributes.lastModifiedTime().toInstant().isBefore(cutoff)) continue;
+                // Query even for temporary files: a DB outage must not be treated as absence of a job.
+                if (!hasJob.test(name) && Files.deleteIfExists(file)) deleted++;
+            }
+        }
+        return deleted;
     }
 
     private Path resolveReference(String fileReference) {
