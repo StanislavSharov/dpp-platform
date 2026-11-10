@@ -2,6 +2,7 @@ package com.stanislavsharov.dpp.bulkimport.application;
 
 import com.stanislavsharov.dpp.bulkimport.domain.BulkImportJob;
 import com.stanislavsharov.dpp.bulkimport.api.dto.BulkImportJobResponse;
+import com.stanislavsharov.dpp.bulkimport.api.BulkImportJobMapper;
 import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
 import com.stanislavsharov.dpp.bulkimport.storage.ImportFileStorage;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
@@ -34,13 +35,26 @@ public class BulkImportJobService {
     private final ImportFileStorage storage;
     private final OrganizationRepository organizations;
     private final PassportSchemaVersionRepository schemaVersions;
+    private final BulkImportJobMapper mapper;
 
     public BulkImportJobService(BulkImportJobRepository jobs, ImportFileStorage storage,
-                                OrganizationRepository organizations, PassportSchemaVersionRepository schemaVersions) {
+                                OrganizationRepository organizations, PassportSchemaVersionRepository schemaVersions,
+                                BulkImportJobMapper mapper) {
         this.jobs = jobs;
         this.storage = storage;
         this.organizations = organizations;
         this.schemaVersions = schemaVersions;
+        this.mapper = mapper;
+    }
+
+    @PreAuthorize("@productAuth.canRead(#organizationId, authentication)")
+    @Transactional(readOnly = true)
+    public BulkImportJobResponse findById(UUID organizationId, UUID jobId) {
+        requireId(organizationId, "organizationId");
+        requireId(jobId, "jobId");
+        var job = jobs.findByOrganization_IdAndId(organizationId, jobId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Import job not found"));
+        return mapper.toResponse(job);
     }
 
     @PreAuthorize("@productAuth.canCreate(#organizationId, authentication)")
@@ -107,9 +121,7 @@ public class BulkImportJobService {
             cleanupRegistered = true;
             var job = jobs.saveAndFlush(new BulkImportJob(organization, createdBy, categoryId,
                     schemaVersionId, confirmedMapping, fileReference));
-            return new BulkImportJobResponse(job.getId(), job.getStatus(), job.getTotalRows(),
-                    job.getProcessedRows(), job.getErrorCode(), job.getCreatedAt(),
-                    job.getStartedAt(), job.getCompletedAt());
+            return mapper.toResponse(job);
         } catch (RuntimeException exception) {
             if (!cleanupRegistered) {
                 try {

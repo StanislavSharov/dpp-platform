@@ -1,13 +1,10 @@
 package com.stanislavsharov.dpp.bulkimport.api;
 
-import com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingResponse;
-import com.stanislavsharov.dpp.bulkimport.api.dto.AiMappingRequest;
-import com.stanislavsharov.dpp.bulkimport.api.dto.CsvReadResult;
+import com.stanislavsharov.dpp.bulkimport.api.dto.*;
 import com.stanislavsharov.dpp.bulkimport.application.AiMappingService;
+import com.stanislavsharov.dpp.bulkimport.application.BulkImportJobService;
 import jakarta.validation.Valid;
 import com.stanislavsharov.dpp.bulkimport.application.BulkImportService;
-import com.stanislavsharov.dpp.bulkimport.api.dto.BulkImportRowResponse;
-import com.stanislavsharov.dpp.bulkimport.api.dto.CsvHeaderResult;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,7 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -24,10 +20,17 @@ import java.util.UUID;
 public class BulkImportController {
     private final BulkImportService service;
     private final AiMappingService aiMappingService;
+    private final BulkImportJobService jobService;
 
-    public BulkImportController(BulkImportService service, AiMappingService aiMappingService) {
+
+
+    public BulkImportController(BulkImportService service,
+                                AiMappingService aiMappingService,
+                                BulkImportJobService jobService) {
         this.service = service;
         this.aiMappingService = aiMappingService;
+        this.jobService = jobService;
+
     }
 
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -52,15 +55,22 @@ public class BulkImportController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<List<BulkImportRowResponse>> create(
+    public ResponseEntity<BulkImportJobResponse> create(
             @RequestParam UUID organizationId, @RequestParam UUID categoryId,
             @RequestParam UUID schemaVersionId, @RequestPart("file") MultipartFile file,
             @RequestPart("mapping") Map<String, String> mapping) throws IOException {
         if (file.isEmpty()) throw new InvalidParameterException("CSV file cannot be empty");
+
         try (var input = file.getInputStream()) {
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(service.create(organizationId, categoryId, schemaVersionId, mapping, input));
+            return ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .body(jobService.submit(organizationId, categoryId, schemaVersionId, mapping, input));
         }
+    }
+
+    @GetMapping("/jobs/{jobId}")
+    public ResponseEntity<BulkImportJobResponse> jobStatus(@RequestParam UUID organizationId,
+                                                         @PathVariable UUID jobId) {
+        return ResponseEntity.ok(jobService.findById(organizationId, jobId));
     }
 
 

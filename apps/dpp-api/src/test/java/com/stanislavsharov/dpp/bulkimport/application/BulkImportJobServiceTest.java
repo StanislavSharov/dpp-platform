@@ -28,7 +28,8 @@ class BulkImportJobServiceTest {
     private final ImportFileStorage storage = mock(ImportFileStorage.class);
     private final OrganizationRepository organizations = mock(OrganizationRepository.class);
     private final PassportSchemaVersionRepository versions = mock(PassportSchemaVersionRepository.class);
-    private final BulkImportJobService service = new BulkImportJobService(jobs, storage, organizations, versions);
+    private final BulkImportJobService service = new BulkImportJobService(jobs, storage, organizations, versions,
+            new com.stanislavsharov.dpp.bulkimport.api.BulkImportJobMapper());
     private final UUID organizationId = UUID.randomUUID(), categoryId = UUID.randomUUID(),
             schemaId = UUID.randomUUID(), userId = UUID.randomUUID();
     private final Map<String, String> mapping = Map.of("SKU", "product.identifier", "Name", "product.name");
