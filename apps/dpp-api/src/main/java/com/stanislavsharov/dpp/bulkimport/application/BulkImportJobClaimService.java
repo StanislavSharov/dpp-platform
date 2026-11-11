@@ -2,7 +2,6 @@ package com.stanislavsharov.dpp.bulkimport.application;
 
 import com.stanislavsharov.dpp.bulkimport.domain.BulkImportJob;
 import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,27 +10,20 @@ import java.util.UUID;
 import java.time.Instant;
 import java.time.Duration;
 
-import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 
 @Component
 public class BulkImportJobClaimService {
 
     private final BulkImportJobRepository bulkImportJobRepository;
-    private final BulkImportJobService bulkImportJobService;
-    private final BulkImportService bulkImportService;
 
 
-    public BulkImportJobClaimService (BulkImportJobRepository bulkImportJobRepository,
-                                      BulkImportJobService bulkImportJobService,
-                                      BulkImportService bulkImportService) {
+    public BulkImportJobClaimService (BulkImportJobRepository bulkImportJobRepository) {
         this.bulkImportJobRepository = bulkImportJobRepository;
-        this.bulkImportJobService = bulkImportJobService;
-        this.bulkImportService = bulkImportService;
 
 
     }
 
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public Optional<UUID> claimNextJob() {
         Optional<BulkImportJob> nextJob = bulkImportJobRepository.findNextQueuedForUpdate();
         if (nextJob.isEmpty()) {
