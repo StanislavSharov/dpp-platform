@@ -34,6 +34,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class BulkImportIntegrationTest extends IsolatedApplicationTest {
+    // Register scheduled tasks without running them: each test explicitly drives the real worker.
+    @org.springframework.test.context.bean.override.mockito.MockitoBean(name = "taskScheduler")
+    org.springframework.scheduling.TaskScheduler scheduler;
+    @org.junit.jupiter.api.io.TempDir
+    static java.nio.file.Path storageDirectory;
+    @org.springframework.test.context.DynamicPropertySource
+    static void storageProperties(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("app.import.storage-directory", () -> storageDirectory.toString());
+    }
+    @Autowired BulkImportWorker worker;
+
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.stanislavsharov.dpp.bulkimport.ai.AiMappingClient mappingClient;
 
@@ -140,6 +151,24 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
         return jdbc.queryForObject("select count(*) from products where organization_id = ?", Long.class, organizationId);
     }
 
+    private UUID submit(String csv) throws Exception {
+        String body = upload(csv, schemaVersionId, organizationId, token)
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.id").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        return UUID.fromString(JsonMapper.builder().build().readTree(body).get("id").asString());
+    }
+
+    private ResultActions getJob(UUID jobId) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/bulk-imports/jobs/{jobId}", jobId)
+                .param("organizationId", organizationId.toString()).header("Authorization", "Bearer " + token));
+    }
+
+    private java.nio.file.Path jobFile(UUID jobId) {
+        return storageDirectory.resolve(jdbc.queryForObject(
+                "select file_reference from bulk_import_jobs where id=?", String.class, jobId));
+    }
+
     private void assertNoPassportData() {
         assertEquals(0L, jdbc.queryForObject("select count(*) from passports p join products pr on pr.id=p.product_id where pr.organization_id=?", Long.class, organizationId));
         assertEquals(0L, jdbc.queryForObject("select count(*) from passport_drafts d join passports p on p.id=d.passport_id join products pr on pr.id=p.product_id where pr.organization_id=?", Long.class, organizationId));
@@ -147,16 +176,26 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
 
     @Test
     void multipartImportCommitsProductsContainersAndUnvalidatedDrafts() throws Exception {
-        String body = upload("Model,SKU,capacityAh,note\nBattery,A,100,\nOther,B,200,test", schemaVersionId, organizationId, token)
-                .andExpect(status().isCreated()).andExpect(jsonPath("$[0].rowNumber").value(2))
-                .andExpect(jsonPath("$[1].rowNumber").value(3)).andReturn().getResponse().getContentAsString();
-        var result = JsonMapper.builder().build().readTree(body);
+        UUID jobId = submit("Model,SKU,capacityAh,note\nBattery,A,100,\nOther,B,200,test");
+        assertEquals(0L, products());
+        assertNoPassportData();
+        getJob(jobId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+        var file = jobFile(jobId);
+        assertTrue(java.nio.file.Files.exists(file));
+        worker.processNextJob();
+        getJob(jobId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.completedAt").isNotEmpty());
+        assertFalse(java.nio.file.Files.exists(file));
         assertEquals(2L, products());
+        var result = jdbc.queryForList("select pr.id as product_id, p.id as passport_id, d.id as draft_id "
+                + "from products pr join passports p on p.product_id=pr.id join passport_drafts d on d.passport_id=p.id "
+                + "where pr.organization_id=? order by pr.identifier", organizationId);
+        assertEquals(2, result.size());
         for (int index = 0; index < 2; index++) {
             var row = result.get(index);
-            UUID product = UUID.fromString(row.get("productId").asString());
-            UUID passport = UUID.fromString(row.get("passportId").asString());
-            UUID draft = UUID.fromString(row.get("draftId").asString());
+            UUID product = (UUID) row.get("product_id");
+            UUID passport = (UUID) row.get("passport_id");
+            UUID draft = (UUID) row.get("draft_id");
             assertEquals(product, jdbc.queryForObject("select product_id from passports where id=?", UUID.class, passport));
             assertEquals(passport, jdbc.queryForObject("select passport_id from passport_drafts where id=?", UUID.class, draft));
             assertEquals(schemaVersionId, jdbc.queryForObject("select schema_version_id from passport_drafts where id=?", UUID.class, draft));
@@ -166,6 +205,8 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
             assertEquals(index == 0 ? "100" : "200", data.get("capacityAh").asString());
             assertFalse(data.has("SKU")); assertFalse(data.has("Model"));
         }
+        worker.processNextJob();
+        assertEquals(2L, products());
     }
 
     @Test
@@ -198,13 +239,14 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
     }
 
     @Test
-    void missingSchemaRollsBackNewProductAndContainer() throws Exception {
+    void missingSchemaRejectsSubmissionBeforeCreatingJob() throws Exception {
         upload("SKU,Model\nA,Battery", UUID.randomUUID(), organizationId, token).andExpect(status().isNotFound());
         assertEquals(0L, products()); assertNoPassportData();
+        assertEquals(0L, jdbc.queryForObject("select count(*) from bulk_import_jobs where organization_id=?", Long.class, organizationId));
     }
 
     @Test
-    void categoryMismatchRollsBackProductAndContainer() throws Exception {
+    void categoryMismatchRejectsSubmissionBeforeCreatingJob() throws Exception {
         UUID wrongSchema = tx.execute(status -> {
             var category = new ProductCategory(UUID.randomUUID().toString(), "Other"); em.persist(category);
             var schema = new PassportSchema(category, "other", "Other"); em.persist(schema);
@@ -219,7 +261,12 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
     void conflictInSecondRecordRollsBackFirstProductPassportAndDraft() throws Exception {
         tx.executeWithoutResult(status -> em.persist(new Product(em.find(Organization.class, organizationId),
                 em.find(ProductCategory.class, categoryId), "EXISTS", "Existing", null)));
-        upload("SKU,Model\nNEW,First\nEXISTS,Second", schemaVersionId, organizationId, token).andExpect(status().isConflict());
+        UUID jobId = submit("SKU,Model\nNEW,First\nEXISTS,Second");
+        var file = jobFile(jobId);
+        worker.processNextJob();
+        getJob(jobId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.errorCode").value("IMPORT_FAILED"));
+        assertTrue(java.nio.file.Files.exists(file));
         assertEquals(1L, products()); assertNoPassportData();
         assertEquals("EXISTS", jdbc.queryForObject("select identifier from products where organization_id=?", String.class, organizationId));
     }
@@ -232,5 +279,44 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
         jdbc.update("update memberships set role='VIEWER' where user_id=? and organization_id=?", userId, organizationId);
         upload(csv, schemaVersionId, organizationId, token).andExpect(status().isForbidden());
         assertEquals(0L, products()); assertNoPassportData();
+    }
+
+    @Test
+    void malformedCsvIsAcceptedThenFailsDuringWorkerExecution() throws Exception {
+        UUID jobId = submit("SKU,Model\n\"unfinished");
+        var file = jobFile(jobId);
+        worker.processNextJob();
+        getJob(jobId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.errorCode").value("IMPORT_FAILED"));
+        assertEquals(0L, products()); assertNoPassportData();
+        assertTrue(java.nio.file.Files.exists(file));
+    }
+
+    @Test
+    void jobReadIsTenantScopedAndRevokedWritePermissionStopsWorker() throws Exception {
+        UUID jobId = submit("SKU,Model\nA,Battery");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/bulk-imports/jobs/{jobId}", jobId)
+                        .param("organizationId", UUID.randomUUID().toString()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/bulk-imports/jobs/{jobId}", jobId)
+                        .param("organizationId", organizationId.toString()))
+                .andExpect(status().isUnauthorized());
+        getJob(UUID.randomUUID()).andExpect(status().isNotFound());
+        UUID otherOrganization = tx.execute(status -> {
+            var org = new Organization("Other", UUID.randomUUID().toString());
+            em.persist(org);
+            em.persist(new Membership(em.find(User.class, userId), org, MembershipRole.VIEWER));
+            em.flush();
+            return org.getId();
+        });
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/bulk-imports/jobs/{jobId}", jobId)
+                        .param("organizationId", otherOrganization.toString()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+        jdbc.update("update memberships set role='VIEWER' where user_id=? and organization_id=?", userId, organizationId);
+        worker.processNextJob();
+        getJob(jobId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.errorCode").value("IMPORT_ACCESS_DENIED"));
+        assertEquals(0L, products()); assertNoPassportData();
+        assertTrue(java.nio.file.Files.exists(jobFile(jobId)));
     }
 }

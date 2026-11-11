@@ -56,7 +56,6 @@ public class BulkImportWorker {
                         .orElseThrow(() -> new IllegalStateException("Import job not found: " + jobId));
                 if (job.getStatus() != BulkImportStatus.RUNNING) return null;
                 attempt.set(job.getAttemptCount());
-                // The identity comes only from the persisted job; permissions are checked against current membership.
                 var authentication = new UsernamePasswordAuthenticationToken(job.getCreatedBy().toString(), null, List.of());
                 if (!authorization.canCreate(job.getOrganization().getId(), authentication)) {
                     throw new AccessDeniedException("Import author no longer has permission to create products");
