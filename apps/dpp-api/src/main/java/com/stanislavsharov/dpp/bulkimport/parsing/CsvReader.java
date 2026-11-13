@@ -32,7 +32,6 @@ public class CsvReader {
         }
         return result.header();
     }
-    /** Returns the header and at most sampleSize data records; closes the supplied stream. */
     public CsvReadResult readSampleRows(
             InputStream input,
             int sampleSize
