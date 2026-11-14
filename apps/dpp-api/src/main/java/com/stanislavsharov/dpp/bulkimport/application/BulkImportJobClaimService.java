@@ -5,6 +5,7 @@ import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.time.Instant;
@@ -25,7 +26,9 @@ public class BulkImportJobClaimService {
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public Optional<UUID> claimNextJob() {
-        Optional<BulkImportJob> nextJob = bulkImportJobRepository.findNextQueuedForUpdate();
+        Instant now = Instant.now();
+        Optional<BulkImportJob> nextJob = bulkImportJobRepository.findNextClaimableForUpdate(now);
+
         if (nextJob.isEmpty()) {
             return Optional.empty();
         }
