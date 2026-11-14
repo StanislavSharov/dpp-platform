@@ -92,14 +92,22 @@ public class BulkImportJob {
     }
 
     public void markRunning(Instant leaseUntil) {
-        if (status != BulkImportStatus.QUEUED) {
-            throw new IllegalStateException("Only a QUEUED job can start running");
+        if (status != BulkImportStatus.QUEUED && status != BulkImportStatus.RUNNING ) {
+            throw new IllegalStateException("Only a QUEUED and Restarted job can start running");
         }
-        Objects.requireNonNull(leaseUntil, "leaseUntil cannot be null");
         Instant now = Instant.now();
+        if (status == BulkImportStatus.RUNNING) {
+            if (this.leaseUntil == null || this.leaseUntil.isAfter(now)) {
+                throw new IllegalStateException("Lease has not expired");
+            }
+        }
+
+        Objects.requireNonNull(leaseUntil, "leaseUntil cannot be null");
+
         if (!leaseUntil.isAfter(now)) {
             throw new IllegalArgumentException("leaseUntil must be in the future");
         }
+
         int nextAttemptCount = Math.incrementExact(attemptCount);
         this.status = BulkImportStatus.RUNNING;
         this.startedAt = now;

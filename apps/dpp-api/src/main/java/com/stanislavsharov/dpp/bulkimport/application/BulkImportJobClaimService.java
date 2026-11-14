@@ -5,7 +5,6 @@ import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.time.Instant;
@@ -21,7 +20,6 @@ public class BulkImportJobClaimService {
     public BulkImportJobClaimService (BulkImportJobRepository bulkImportJobRepository) {
         this.bulkImportJobRepository = bulkImportJobRepository;
 
-
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
@@ -32,7 +30,12 @@ public class BulkImportJobClaimService {
         if (nextJob.isEmpty()) {
             return Optional.empty();
         }
+
         BulkImportJob job = nextJob.get();
+        if (job.getAttemptCount() >= 3) {
+            job.markFailed("IMPORT_RETRY_EXHAUSTED");
+            return Optional.empty();
+        }
         job.markRunning(Instant.now().plus(Duration.ofMinutes(5)));
         return Optional.of(job.getId());
     }

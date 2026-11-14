@@ -19,7 +19,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
+import com.stanislavsharov.dpp.bulkimport.domain.BulkImportJob;
 
 @Component
 public class BulkImportWorker {
@@ -48,57 +48,65 @@ public class BulkImportWorker {
         var nextJobId = claims.claimNextJob();
         if (nextJobId.isEmpty()) return;
         UUID jobId = nextJobId.get();
-        AtomicInteger attempt = new AtomicInteger(-1);
         String fileReference;
         try {
-            fileReference = transactions.execute(status -> {
-                var job = jobs.findByIdForUpdate(jobId)
-                        .orElseThrow(() -> new IllegalStateException("Import job not found: " + jobId));
-                if (job.getStatus() != BulkImportStatus.RUNNING) return null;
-                attempt.set(job.getAttemptCount());
-                var authentication = new UsernamePasswordAuthenticationToken(job.getCreatedBy().toString(), null, List.of());
-                if (!authorization.canCreate(job.getOrganization().getId(), authentication)) {
-                    throw new AccessDeniedException("Import author no longer has permission to create products");
-                }
-                var previousContext = SecurityContextHolder.getContext();
-                var workerContext = SecurityContextHolder.createEmptyContext();
-                workerContext.setAuthentication(authentication);
-                SecurityContextHolder.setContext(workerContext);
-                try {
-                    try (var input = storage.open(job.getFileReference())) {
-                        imports.create(job.getOrganization().getId(), job.getCategoryId(),
-                                job.getSchemaVersionId(), job.getMapping(), input);
-                    } catch (IOException exception) {
-                        throw new UncheckedIOException(exception);
-                    }
-                    job.markCompleted();
-                    return job.getFileReference();
-                } finally {
-                    SecurityContextHolder.setContext(previousContext);
-                }
-            });
+            fileReference = executeJob(jobId);
         } catch (RuntimeException exception) {
             log.error("Import job {} failed", jobId, exception);
-            if (attempt.get() >= 0) {
-                try {
-                    transactions.executeWithoutResult(status -> jobs.findByIdForUpdate(jobId).ifPresent(job -> {
-                        if (job.getStatus() == BulkImportStatus.RUNNING && job.getAttemptCount() == attempt.get()) {
-                            job.markFailed(exception instanceof AccessDeniedException ? "IMPORT_ACCESS_DENIED"
-                                    : exception instanceof UncheckedIOException ? "IMPORT_FILE_ERROR" : "IMPORT_FAILED");
-                        }
-                    }));
-                } catch (RuntimeException failureUpdateException) {
-                    log.error("Could not record failure for import job {}", jobId, failureUpdateException);
-                }
-            }
+            recordFailure(jobId, exception);
             return;
         }
-        if (fileReference != null) {
-            try {
-                storage.delete(fileReference);
-            } catch (IOException | RuntimeException exception) {
-                log.error("Import job {} completed, but its file could not be deleted", jobId, exception);
-            }
+        if (fileReference != null) deleteCompletedFile(jobId, fileReference);
+    }
+
+    private String executeJob(UUID jobId) {
+        return transactions.execute(status -> {
+            var job = jobs.findByIdForUpdate(jobId)
+                    .orElseThrow(() -> new IllegalStateException("Import job not found: " + jobId));
+            if (job.getStatus() != BulkImportStatus.RUNNING) return null;
+            importAsAuthor(job);
+            job.markCompleted();
+            return job.getFileReference();
+        });
+    }
+
+    private void importAsAuthor(BulkImportJob job) {
+        var authentication = new UsernamePasswordAuthenticationToken(job.getCreatedBy().toString(), null, List.of());
+        if (!authorization.canCreate(job.getOrganization().getId(), authentication)) {
+            throw new AccessDeniedException("Import author no longer has permission to create products");
+        }
+        var previousContext = SecurityContextHolder.getContext();
+        var workerContext = SecurityContextHolder.createEmptyContext();
+        workerContext.setAuthentication(authentication);
+        SecurityContextHolder.setContext(workerContext);
+        try (var input = storage.open(job.getFileReference())) {
+            imports.create(job.getOrganization().getId(), job.getCategoryId(),
+                    job.getSchemaVersionId(), job.getMapping(), input);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        } finally {
+            SecurityContextHolder.setContext(previousContext);
+        }
+    }
+
+    // Single sequential worker: retry ownership fencing is intentionally not implemented.
+    private void recordFailure(UUID jobId, RuntimeException exception) {
+        String errorCode = exception instanceof AccessDeniedException ? "IMPORT_ACCESS_DENIED"
+                : exception instanceof UncheckedIOException ? "IMPORT_FILE_ERROR" : "IMPORT_FAILED";
+        try {
+            transactions.executeWithoutResult(status -> jobs.findByIdForUpdate(jobId).ifPresent(job -> {
+                if (job.getStatus() == BulkImportStatus.RUNNING) job.markFailed(errorCode);
+            }));
+        } catch (RuntimeException failureUpdateException) {
+            log.error("Could not record failure for import job {}", jobId, failureUpdateException);
+        }
+    }
+
+    private void deleteCompletedFile(UUID jobId, String fileReference) {
+        try {
+            storage.delete(fileReference);
+        } catch (IOException | RuntimeException exception) {
+            log.error("Import job {} completed, but its file could not be deleted", jobId, exception);
         }
     }
 }
