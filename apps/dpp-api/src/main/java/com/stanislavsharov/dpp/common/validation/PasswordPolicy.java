@@ -19,7 +19,7 @@ public final class PasswordPolicy {
     }
 
     public static boolean isStrong(String value) {
-        if (!isValidInput(value) || value.codePointCount(0, value.length()) < 15
+        if (!isValidInput(value) || value.codePointCount(0, value.length()) < 10
                 || COMMON.contains(value.toLowerCase(Locale.ROOT))) {
             return false;
         }

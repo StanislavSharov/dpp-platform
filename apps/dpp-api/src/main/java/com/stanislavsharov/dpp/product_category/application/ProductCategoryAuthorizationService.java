@@ -1,5 +1,9 @@
 package com.stanislavsharov.dpp.product_category.application;
 
+import com.stanislavsharov.dpp.systemuserroles.domain.SystemRole;
+import com.stanislavsharov.dpp.systemuserroles.domain.SystemUserRole;
+import com.stanislavsharov.dpp.systemuserroles.persistence.SystemUserRoleRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -7,7 +11,9 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 @Service("productCategoryAuth")
+@RequiredArgsConstructor
 public class ProductCategoryAuthorizationService {
+    private final SystemUserRoleRepository systemUserRoleRepository;
 
     public boolean canCreate(Authentication authentication) {
         return isSystemAdmin(authentication);
@@ -30,9 +36,14 @@ public class ProductCategoryAuthorizationService {
     }
 
     private boolean isSystemAdmin(Authentication authentication) {
-        // This is a global authority, never an organization's MembershipRole.ADMIN.
-        return isAuthenticatedUser(authentication) && authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        if(!isAuthenticatedUser(authentication)) {
+            return false;
+        }
+
+        UUID id = UUID.fromString(authentication.getName());
+
+        return systemUserRoleRepository.existsByUser_IdAndRole(id, SystemRole.SYSTEM_ADMIN );
+
     }
 
     private boolean isAuthenticatedUser(Authentication authentication) {

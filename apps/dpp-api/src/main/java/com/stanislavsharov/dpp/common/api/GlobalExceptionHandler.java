@@ -1,6 +1,7 @@
 package com.stanislavsharov.dpp.common.api;
 
 import com.stanislavsharov.dpp.auth.domain.EmailAlreadyRegisteredException;
+import com.stanislavsharov.dpp.auth.domain.EmailNotVerifiedException;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
 import com.stanislavsharov.dpp.organization.domain.OrganizationAlreadyExistsException;
@@ -35,7 +36,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(422).body(Map.of(
                 "code", "PASSPORT_DATA_INVALID", "valid", false, "errors", exception.getErrors()));
     }
-
+    @ExceptionHandler(com.stanislavsharov.dpp.auth.domain.EmailNotVerifiedException.class)
+    public ResponseEntity<ApiError> handleEmailNotVerified(
+            EmailNotVerifiedException exception
+    ) {
+        return error(
+                HttpStatus.FORBIDDEN,
+                "EMAIL_NOT_VERIFIED",
+                exception.getMessage()
+        );
+    }
     @ExceptionHandler(com.stanislavsharov.dpp.passportdraft.domain.PassportDraftNotFoundException.class)
     public ResponseEntity<ApiError> handlePassportDraftNotFound(
             com.stanislavsharov.dpp.passportdraft.domain.PassportDraftNotFoundException exception) {

@@ -2,6 +2,7 @@ package com.stanislavsharov.dpp.auth.application;
 
 import com.stanislavsharov.dpp.auth.api.dto.LoginResult;
 import com.stanislavsharov.dpp.auth.domain.EmailAlreadyRegisteredException;
+import com.stanislavsharov.dpp.auth.domain.EmailNotVerifiedException;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
 import com.stanislavsharov.dpp.user.domain.User;
@@ -89,7 +90,7 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
         if (user.getEmailVerifiedAt() == null) {
-            throw new RuntimeException("User is not verefied");
+            throw new EmailNotVerifiedException();
         }
 
         return new LoginResult(jwtTokenService.generateAccessToken(user.getId()), user);
