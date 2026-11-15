@@ -1,5 +1,6 @@
 package com.stanislavsharov.dpp.auth.application;
 
+import com.stanislavsharov.dpp.auth.api.dto.LoginResult;
 import com.stanislavsharov.dpp.auth.domain.EmailAlreadyRegisteredException;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;

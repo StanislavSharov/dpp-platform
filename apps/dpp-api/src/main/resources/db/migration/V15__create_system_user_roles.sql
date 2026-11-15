@@ -1,0 +1,6 @@
+CREATE TABLE system_user_roles (
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    role VARCHAR(30) NOT NULL CHECK (role IN ('SYSTEM_ADMIN')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, role)
+);
