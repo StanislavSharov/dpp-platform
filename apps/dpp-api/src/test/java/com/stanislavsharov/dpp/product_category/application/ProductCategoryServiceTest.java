@@ -3,6 +3,8 @@ package com.stanislavsharov.dpp.product_category.application;
 import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import com.stanislavsharov.dpp.product_category.domain.ProductCategory;
 import com.stanislavsharov.dpp.product_category.persistence.ProductCategoryRepository;
+import com.stanislavsharov.dpp.systemuserroles.domain.SystemRole;
+import com.stanislavsharov.dpp.systemuserroles.persistence.SystemUserRoleRepository;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,7 +30,8 @@ import static org.mockito.Mockito.*;
 
 class ProductCategoryServiceTest {
     private final ProductCategoryRepository repository = mock(ProductCategoryRepository.class);
-    private final ProductCategoryAuthorizationService authorization = new ProductCategoryAuthorizationService();
+    private final SystemUserRoleRepository systemRoles = mock(SystemUserRoleRepository.class);
+    private final ProductCategoryAuthorizationService authorization = new ProductCategoryAuthorizationService(systemRoles);
     private final UUID id = UUID.randomUUID();
     private final ProductCategory category = new ProductCategory("CODE", "Name");
     private AnnotationConfigApplicationContext context;
@@ -206,8 +209,11 @@ class ProductCategoryServiceTest {
     }
 
     private void authenticate(String... authorities) {
+        UUID userId = UUID.randomUUID();
+        when(systemRoles.existsByUser_IdAndRole(userId, SystemRole.SYSTEM_ADMIN))
+                .thenReturn(java.util.Arrays.asList(authorities).contains("ROLE_ADMIN"));
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                UUID.randomUUID().toString(), null, AuthorityUtils.createAuthorityList(authorities)));
+                userId.toString(), null, AuthorityUtils.createAuthorityList(authorities)));
     }
 
     private void existingCategory() {

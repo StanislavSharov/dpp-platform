@@ -6,6 +6,8 @@ import com.stanislavsharov.dpp.passportschema.persistence.PassportSchemaReposito
 import com.stanislavsharov.dpp.passportschemaversion.domain.PassportSchemaVersion;
 import com.stanislavsharov.dpp.passportschemaversion.persistence.PassportSchemaVersionRepository;
 import com.stanislavsharov.dpp.product_category.application.ProductCategoryAuthorizationService;
+import com.stanislavsharov.dpp.systemuserroles.domain.SystemRole;
+import com.stanislavsharov.dpp.systemuserroles.persistence.SystemUserRoleRepository;
 import org.junit.jupiter.api.*;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -20,6 +22,7 @@ import static org.mockito.Mockito.*;
 class PassportSchemaVersionServiceTest {
     private final PassportSchemaVersionRepository repository = mock(PassportSchemaVersionRepository.class);
     private final PassportSchemaRepository schemas = mock(PassportSchemaRepository.class);
+    private final SystemUserRoleRepository systemRoles = mock(SystemUserRoleRepository.class);
     private final UUID schemaId = UUID.randomUUID(), id = UUID.randomUUID();
     private AnnotationConfigApplicationContext context;
     private PassportSchemaVersionService service;
@@ -33,7 +36,7 @@ class PassportSchemaVersionServiceTest {
         context = new AnnotationConfigApplicationContext();
         context.register(Config.class);
         context.registerBean("passportSchemaVersionAuth", PassportSchemaVersionAuthorizationService.class,
-                () -> new PassportSchemaVersionAuthorizationService(new PassportSchemaAuthorizationService(new ProductCategoryAuthorizationService())));
+                () -> new PassportSchemaVersionAuthorizationService(new PassportSchemaAuthorizationService(new ProductCategoryAuthorizationService(systemRoles))));
         context.registerBean(PassportSchemaVersionService.class, () -> new PassportSchemaVersionService(repository, schemas,
                 new com.stanislavsharov.dpp.common.jsonschema.JsonSchemaValidator(tools.jackson.databind.json.JsonMapper.builder().build())));
         context.refresh();
@@ -47,8 +50,10 @@ class PassportSchemaVersionServiceTest {
     }
 
     private void authenticate(boolean admin) {
+        UUID userId = UUID.randomUUID();
+        when(systemRoles.existsByUser_IdAndRole(userId, SystemRole.SYSTEM_ADMIN)).thenReturn(admin);
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                UUID.randomUUID().toString(), null, admin ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN")) : List.of()));
+                userId.toString(), null, admin ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN")) : List.of()));
     }
 
     @Test
