@@ -30,6 +30,13 @@ import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(com.stanislavsharov.dpp.auth.domain.VerificationResendRateLimitException.class)
+    public ResponseEntity<ApiError> handleVerificationResendRateLimit(
+            com.stanislavsharov.dpp.auth.domain.VerificationResendRateLimitException exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.getRetryAfter()))
+                .body(new ApiError(429, "VERIFICATION_RESEND_RATE_LIMITED", exception.getMessage(), Instant.now()));
+    }
     @ExceptionHandler(com.stanislavsharov.dpp.passport.domain.PassportDataInvalidException.class)
     public ResponseEntity<Map<String, Object>> handlePassportDataInvalid(
             com.stanislavsharov.dpp.passport.domain.PassportDataInvalidException exception) {

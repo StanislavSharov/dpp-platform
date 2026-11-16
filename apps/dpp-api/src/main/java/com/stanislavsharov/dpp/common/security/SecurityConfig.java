@@ -21,7 +21,8 @@ public class SecurityConfig {
                         HttpMethod.POST,
                         "/api/auth/register",
                         "/api/auth/login",
-                        "/api/auth/verify-email"
+                        "/api/auth/verify-email",
+                        "/api/auth/resend-verification"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/public/passports/{passportId}").permitAll()
                 .anyRequest().authenticated()

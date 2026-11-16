@@ -34,6 +34,12 @@ public class AuthController {
         this.emailVerificationService = emailVerificationService;
     }
 
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        emailVerificationService.resendVerification(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/verify-email")
     public ResponseEntity<Void> verifyEmail (@Valid @RequestBody VerifyEmailRequest verifyEmailRequest) {
 

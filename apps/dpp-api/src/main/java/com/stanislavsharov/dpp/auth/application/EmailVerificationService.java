@@ -4,7 +4,7 @@ import com.stanislavsharov.dpp.auth.domain.EmailVerificationToken;
 import com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException;
 import com.stanislavsharov.dpp.auth.persistence.EmailVerificationTokenRepository;
 import com.stanislavsharov.dpp.user.domain.User;
-import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
+import com.stanislavsharov.dpp.common.api.InvalidParameterException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -21,15 +21,18 @@ public class EmailVerificationService {
     private final EmailVerificationTokenRepository tokenRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final UserRepository userRepository;
+    private final VerificationResendRateLimiter resendRateLimiter;
 
     public EmailVerificationService(VerificationTokenGenerator tokenGenerator,
                                     EmailVerificationTokenRepository tokenRepository,
                                     ApplicationEventPublisher eventPublisher,
-                                    UserRepository userRepository) {
+                                    UserRepository userRepository,
+                                    VerificationResendRateLimiter resendRateLimiter) {
         this.tokenGenerator = tokenGenerator;
         this.tokenRepository = tokenRepository;
         this.eventPublisher = eventPublisher;
         this.userRepository = userRepository;
+        this.resendRateLimiter = resendRateLimiter;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -73,13 +76,13 @@ public class EmailVerificationService {
     }
     @Transactional
     public void resendVerification (String email) {
-        String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
-        User user = userRepository.findByEmail(normalizedEmail).orElseThrow(()-> new UserNotFoundException("user with this email is not found"));
-
-        if (user.getEmailVerifiedAt() != null){
-            throw new RuntimeException("Email is already verified");
+        if (email == null || email.isBlank() || email.length() > 254) {
+            throw new InvalidParameterException("A valid email is required");
         }
-
+        String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
+        resendRateLimiter.checkEmail(normalizedEmail);
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+        if (user == null || user.getEmailVerifiedAt() != null) return;
         issueToken(user);
     }
 

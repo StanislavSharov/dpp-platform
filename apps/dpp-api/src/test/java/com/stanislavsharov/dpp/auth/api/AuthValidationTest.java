@@ -42,6 +42,33 @@ class AuthValidationTest {
     void close() { validator.close(); }
 
     @Test
+    void resendReturnsNoContentAndDelegatesToService() throws Exception {
+        mvc.perform(post("/api/auth/resend-verification").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"test@example.com\"}"))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+        verify(verificationService).resendVerification("test@example.com");
+    }
+
+    @Test
+    void resendRejectsMissingAndMalformedEmail() throws Exception {
+        for (String body : new String[]{"{}", "{\"email\":null}", "{\"email\":\" \"}", "{\"email\":\"invalid\"}"}) {
+            mvc.perform(post("/api/auth/resend-verification").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(verificationService);
+    }
+
+    @Test
+    void resendRateLimitReturns429WithRetryAfter() throws Exception {
+        doThrow(new com.stanislavsharov.dpp.auth.domain.VerificationResendRateLimitException(60))
+                .when(verificationService).resendVerification("test@example.com");
+        mvc.perform(post("/api/auth/resend-verification").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"test@example.com\"}"))
+                .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "60"))
+                .andExpect(jsonPath("$.code").value("VERIFICATION_RESEND_RATE_LIMITED"));
+    }
+
+    @Test
     void verificationReturnsNoContentAndPassesRawTokenToService() throws Exception {
         mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"raw-token\"}"))
