@@ -4,6 +4,7 @@ import com.stanislavsharov.dpp.auth.domain.EmailVerificationToken;
 import com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException;
 import com.stanislavsharov.dpp.auth.persistence.EmailVerificationTokenRepository;
 import com.stanislavsharov.dpp.user.domain.User;
+import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 
 @Service
 public class EmailVerificationService {
@@ -68,6 +70,17 @@ public class EmailVerificationService {
         user.verifyEmail(now);
         token.markUsed(now);
 
+    }
+    @Transactional
+    public void resendVerification (String email) {
+        String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(normalizedEmail).orElseThrow(()-> new UserNotFoundException("user with this email is not found"));
+
+        if (user.getEmailVerifiedAt() != null){
+            throw new RuntimeException("Email is already verified");
+        }
+
+        issueToken(user);
     }
 
 }

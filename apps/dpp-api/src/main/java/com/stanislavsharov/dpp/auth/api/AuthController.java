@@ -68,5 +68,4 @@ public class AuthController {
                         userMapper.toAuthResponse(result.user()))
         );
     }
-
 }
