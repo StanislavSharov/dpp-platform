@@ -69,7 +69,7 @@ public class AuthService {
     }
 
 
-    @Transactional(readOnly = true)
+    @Transactional()
     public LoginResult login(String email, String rawPassword) {
 
         if (email == null || email.isBlank() || email.length() > 254) {

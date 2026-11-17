@@ -71,7 +71,7 @@ public class AuthController {
                 request.password()
         );
 
-        ResponseCookie responseCookie = ResponseCookie.from().httpOnly(true).secure(true).path("/").maxAge(refreshTokenTTL).sameSite("Lax").build();
+        ResponseCookie responseCookie = ResponseCookie.from("refresh_token", result.rawRefreshToken()).httpOnly(true).secure(true).path("/api/auth").maxAge(refreshTokenTTL).sameSite("Lax").build();
 
 
         return ResponseEntity.ok()
