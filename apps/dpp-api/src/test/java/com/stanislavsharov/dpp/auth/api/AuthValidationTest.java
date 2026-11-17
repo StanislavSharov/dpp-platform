@@ -42,6 +42,32 @@ class AuthValidationTest {
     void close() { validator.close(); }
 
     @Test
+    void refreshReadsCookieAndRotatesIt() throws Exception {
+        var user = new com.stanislavsharov.dpp.user.domain.User("user@example.com", "hash");
+        when(service.refresh("old-token")).thenReturn(
+                new com.stanislavsharov.dpp.auth.api.dto.LoginResult("new-access", "new-refresh", user));
+        mvc.perform(post("/api/auth/refresh").cookie(new jakarta.servlet.http.Cookie("refresh_token", "old-token")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-access"))
+                .andExpect(jsonPath("$.expiresIn").value(900))
+                .andExpect(jsonPath("$.rawRefreshToken").doesNotExist())
+                .andExpect(cookie().value("refresh_token", "new-refresh"))
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().secure("refresh_token", true))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        verify(service).refresh("old-token");
+    }
+
+    @Test
+    void missingOrRejectedRefreshReturnsUnauthorized() throws Exception {
+        when(service.refresh(nullable(String.class))).thenThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+        mvc.perform(post("/api/auth/refresh")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/refresh").cookie(new jakarta.servlet.http.Cookie("refresh_token", "bad")))
+                .andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    @Test
     void resendReturnsNoContentAndDelegatesToService() throws Exception {
         mvc.perform(post("/api/auth/resend-verification").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"test@example.com\"}"))

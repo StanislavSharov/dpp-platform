@@ -105,6 +105,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Record was changed or deleted by another request");
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ApiError> handleResponseStatus(org.springframework.web.server.ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(new ApiError(
+                exception.getStatusCode().value(), "REQUEST_REJECTED", exception.getReason(), Instant.now()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpectedException(Exception exception) {
         logger.error("Unexpected API error", exception);

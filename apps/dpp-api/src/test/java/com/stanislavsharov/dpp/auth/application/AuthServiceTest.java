@@ -23,8 +23,37 @@ class AuthServiceTest {
     private final UserRepository repository = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final JwtTokenService tokens = mock(JwtTokenService.class);
+    private final com.stanislavsharov.dpp.refreshsession.application.RefreshTokenService refreshTokens =
+            mock(com.stanislavsharov.dpp.refreshsession.application.RefreshTokenService.class);
     private final AuthService service = new AuthService(repository, encoder, tokens,
-            new LoginRateLimiter(5, 30, Duration.ofMinutes(15), 100), mock(EmailVerificationService.class));
+            new LoginRateLimiter(5, 30, Duration.ofMinutes(15), 100), mock(EmailVerificationService.class), refreshTokens);
+
+    @Test
+    void refreshIssuesAccessTokenForSessionOwner() {
+        UUID id = UUID.randomUUID();
+        User user = new User("user@example.com", "hash");
+        ReflectionTestUtils.setField(user, "id", id);
+        when(refreshTokens.refresh("old-refresh")).thenReturn(
+                new com.stanislavsharov.dpp.refreshsession.application.RefreshResult(user, "new-refresh"));
+        when(tokens.generateAccessToken(id)).thenReturn("new-access");
+
+        var result = service.refresh("old-refresh");
+
+        assertEquals("new-access", result.accessToken());
+        assertEquals("new-refresh", result.rawRefreshToken());
+        assertSame(user, result.user());
+        verify(refreshTokens).refresh("old-refresh");
+        verify(tokens).generateAccessToken(id);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void rejectedRefreshDoesNotGenerateAccessToken() {
+        when(refreshTokens.refresh("bad")).thenThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.UNAUTHORIZED));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.refresh("bad"));
+        verifyNoInteractions(tokens);
+    }
 
     @Test
     void loginReturnsTokenMetadataAndAuthenticatedUser() {

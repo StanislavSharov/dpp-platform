@@ -21,6 +21,7 @@ public class SecurityConfig {
                         HttpMethod.POST,
                         "/api/auth/register",
                         "/api/auth/login",
+                        "/api/auth/refresh",
                         "/api/auth/verify-email",
                         "/api/auth/resend-verification"
                 ).permitAll()

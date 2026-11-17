@@ -6,7 +6,6 @@ import com.stanislavsharov.dpp.auth.domain.EmailNotVerifiedException;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
 import com.stanislavsharov.dpp.refreshsession.application.RefreshTokenService;
-import com.stanislavsharov.dpp.refreshsession.domain.RefreshSession;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import com.stanislavsharov.dpp.common.validation.PasswordPolicy;
@@ -23,7 +22,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    public final JwtTokenService jwtTokenService;
+    private final JwtTokenService jwtTokenService;
     private final LoginRateLimiter loginRateLimiter;
     private final String dummyPasswordHash;
     private final EmailVerificationService emailVerificationService;
@@ -68,6 +67,13 @@ public class AuthService {
         return savedUser;
     }
 
+
+    @Transactional
+    public LoginResult refresh(String rawToken) {
+        var result = refreshTokenService.refresh(rawToken);
+        return new LoginResult(jwtTokenService.generateAccessToken(result.user().getId()),
+                result.rawToken(), result.user());
+    }
 
     @Transactional()
     public LoginResult login(String email, String rawPassword) {

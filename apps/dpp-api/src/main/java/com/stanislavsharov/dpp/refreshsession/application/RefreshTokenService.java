@@ -3,7 +3,6 @@ package com.stanislavsharov.dpp.refreshsession.application;
 import com.stanislavsharov.dpp.refreshsession.domain.RefreshSession;
 import com.stanislavsharov.dpp.refreshsession.persistence.RefreshSessionRepository;
 import com.stanislavsharov.dpp.user.domain.User;
-import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
@@ -76,6 +75,9 @@ public class RefreshTokenService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
         User user = refreshSession.getUser();
+        if (user.getEmailVerifiedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
+        }
 
         refreshSession.revoke(now);
         return new RefreshResult(user, createRefreshToken(user));
