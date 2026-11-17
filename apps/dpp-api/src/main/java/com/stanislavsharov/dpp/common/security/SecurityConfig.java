@@ -23,7 +23,8 @@ public class SecurityConfig {
                         "/api/auth/login",
                         "/api/auth/refresh",
                         "/api/auth/verify-email",
-                        "/api/auth/resend-verification"
+                        "/api/auth/resend-verification",
+                        "/api/auth/logout"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/public/passports/{passportId}").permitAll()
                 .anyRequest().authenticated()
