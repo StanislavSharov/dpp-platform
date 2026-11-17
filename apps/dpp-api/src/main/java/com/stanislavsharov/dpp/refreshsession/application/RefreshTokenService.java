@@ -1,14 +1,17 @@
 package com.stanislavsharov.dpp.refreshsession.application;
 
+import com.stanislavsharov.dpp.refreshsession.domain.RefreshSession;
 import com.stanislavsharov.dpp.refreshsession.persistence.RefreshSessionRepository;
 import com.stanislavsharov.dpp.user.domain.User;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 
@@ -51,7 +54,19 @@ public class RefreshTokenService {
 
     }
 
+    @Transactional
+    public String createRefreshToken(User user){
+       String rawToken = generateRawToken();
 
-    public String createRefreshToken(User user){}
+       String hashedToken =  hashToken(rawToken);
+       Instant now = Instant.now();
+       Instant expiresAt = now.plusSeconds(refreshTokenTTL.toSeconds());
+
+        RefreshSession refreshSession = new RefreshSession(user, hashedToken, expiresAt);
+
+        refreshSessionRepository.save(refreshSession);
+
+        return rawToken;
+    }
 
 }
