@@ -5,6 +5,8 @@ import com.stanislavsharov.dpp.auth.domain.EmailAlreadyRegisteredException;
 import com.stanislavsharov.dpp.auth.domain.EmailNotVerifiedException;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
 import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
+import com.stanislavsharov.dpp.refreshsession.application.RefreshTokenService;
+import com.stanislavsharov.dpp.refreshsession.domain.RefreshSession;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import com.stanislavsharov.dpp.common.validation.PasswordPolicy;
@@ -25,17 +27,19 @@ public class AuthService {
     private final LoginRateLimiter loginRateLimiter;
     private final String dummyPasswordHash;
     private final EmailVerificationService emailVerificationService;
+    private final RefreshTokenService refreshTokenService;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtTokenService jwtTokenService, LoginRateLimiter loginRateLimiter,
-                       EmailVerificationService emailVerificationService) {
+                       EmailVerificationService emailVerificationService,
+                       RefreshTokenService refreshTokenService) {
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.jwtTokenService = jwtTokenService;
         this.loginRateLimiter = loginRateLimiter;
         this.dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
         this.emailVerificationService = emailVerificationService;
-
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Transactional
@@ -93,7 +97,10 @@ public class AuthService {
             throw new EmailNotVerifiedException();
         }
 
-        return new LoginResult(jwtTokenService.generateAccessToken(user.getId()), user);
+        String rawToken = refreshTokenService.createRefreshToken(user);
+
+
+        return new LoginResult(jwtTokenService.generateAccessToken(user.getId()), rawToken ,user);
     }
 
 

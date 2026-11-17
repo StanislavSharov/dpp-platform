@@ -18,26 +18,15 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 
-//
-//Алгоритм:
-//        1. Згенерувати криптографічно випадковий Refresh Token.
-//        2. Обчислити SHA-256 від оригінального токена.
-//        3. Визначити expiresAt, додавши 7 днів до поточного часу.
-//        4. Створити RefreshSession(user, tokenHash, expiresAt).
-//        5. Зберегти сесію через Repository.
-//        6. Повернути оригінальний токен.
 @Service
 public class RefreshTokenService {
     private final RefreshSessionRepository refreshSessionRepository;
     private final Duration refreshTokenTTL = Duration.ofDays(7);
     private final SecureRandom secureRandom = new SecureRandom();
-    private final UserRepository userRepository;
 
 
-    public RefreshTokenService (RefreshSessionRepository refreshSessionRepository, UserRepository userRepository) {
+    public RefreshTokenService (RefreshSessionRepository refreshSessionRepository) {
         this.refreshSessionRepository = refreshSessionRepository;
-        this.userRepository = userRepository;
-
     }
 
     private String generateRawToken(){
