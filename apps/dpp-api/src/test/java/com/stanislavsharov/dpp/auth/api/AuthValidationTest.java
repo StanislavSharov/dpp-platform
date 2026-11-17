@@ -1,5 +1,11 @@
 package com.stanislavsharov.dpp.auth.api;
 
+import com.stanislavsharov.dpp.auth.api.dto.LoginResult;
+import com.stanislavsharov.dpp.auth.domain.VerificationResendRateLimitException;
+import com.stanislavsharov.dpp.user.domain.User;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.stanislavsharov.dpp.auth.application.AuthService;
 import com.stanislavsharov.dpp.auth.application.EmailVerificationService;
 import com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException;
@@ -42,10 +48,22 @@ class AuthValidationTest {
     void close() { validator.close(); }
 
     @Test
+    void logoutAllClearsCookieWithoutRequiringRefreshCookie() throws Exception {
+        mvc.perform(post("/api/auth/logout-all"))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().value("refresh_token", ""))
+                .andExpect(cookie().maxAge("refresh_token", 0))
+                .andExpect(cookie().path("refresh_token", "/api/auth"))
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().secure("refresh_token", true));
+        verify(service).logoutAll();
+    }
+
+    @Test
     void refreshReadsCookieAndRotatesIt() throws Exception {
-        var user = new com.stanislavsharov.dpp.user.domain.User("user@example.com", "hash");
+        var user = new User("user@example.com", "hash");
         when(service.refresh("old-token")).thenReturn(
-                new com.stanislavsharov.dpp.auth.api.dto.LoginResult("new-access", "new-refresh", user));
+                new LoginResult("new-access", "new-refresh", user));
         mvc.perform(post("/api/auth/refresh").cookie(new jakarta.servlet.http.Cookie("refresh_token", "old-token")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("new-access"))
@@ -60,8 +78,8 @@ class AuthValidationTest {
 
     @Test
     void missingOrRejectedRefreshReturnsUnauthorized() throws Exception {
-        when(service.refresh(nullable(String.class))).thenThrow(new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+        when(service.refresh(nullable(String.class))).thenThrow(new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
         mvc.perform(post("/api/auth/refresh")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/auth/refresh").cookie(new jakarta.servlet.http.Cookie("refresh_token", "bad")))
                 .andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("Set-Cookie"));
@@ -86,7 +104,7 @@ class AuthValidationTest {
 
     @Test
     void resendRateLimitReturns429WithRetryAfter() throws Exception {
-        doThrow(new com.stanislavsharov.dpp.auth.domain.VerificationResendRateLimitException(60))
+        doThrow(new VerificationResendRateLimitException(60))
                 .when(verificationService).resendVerification("test@example.com");
         mvc.perform(post("/api/auth/resend-verification").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"test@example.com\"}"))

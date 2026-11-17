@@ -117,4 +117,16 @@ public class AuthController {
 
     }
 
+    @PostMapping("/logout-all")
+    public ResponseEntity<Void> logoutAll() {
+        authService.logoutAll();
+        ResponseCookie cookie = ResponseCookie.from("refresh_token", "")
+                .httpOnly(true).secure(true).path("/api/auth")
+                .maxAge(0).sameSite("Lax").build();
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .build();
+    }
+
 }

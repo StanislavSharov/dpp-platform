@@ -3,6 +3,7 @@ package com.stanislavsharov.dpp.refreshsession.application;
 import com.stanislavsharov.dpp.refreshsession.domain.RefreshSession;
 import com.stanislavsharov.dpp.refreshsession.persistence.RefreshSessionRepository;
 import com.stanislavsharov.dpp.user.domain.User;
+import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
@@ -16,16 +17,22 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.UUID;
+
+import static com.stanislavsharov.dpp.common.validation.Identifiers.requireId;
 
 @Service
 public class RefreshTokenService {
+    private final UserRepository users;
     private final RefreshSessionRepository refreshSessionRepository;
     private final Duration refreshTokenTTL = Duration.ofDays(7);
     private final SecureRandom secureRandom = new SecureRandom();
 
 
-    public RefreshTokenService (RefreshSessionRepository refreshSessionRepository) {
+    public RefreshTokenService (RefreshSessionRepository refreshSessionRepository,
+                                UserRepository users) {
         this.refreshSessionRepository = refreshSessionRepository;
+        this.users = users;
     }
 
     private String generateRawToken(){
@@ -94,6 +101,18 @@ public class RefreshTokenService {
         Instant now = Instant.now();
 
         refreshSession.revoke(now);
+    }
+
+    @Transactional
+    public void revokeAllRefreshTokens(UUID userId) {
+        requireId(userId, "userId");
+        lockUser(userId);
+        refreshSessionRepository.revokeAllByUserId(userId, Instant.now());
+    }
+
+    private void lockUser(UUID userId) {
+        users.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
     }
 
 }

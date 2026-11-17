@@ -1,5 +1,15 @@
 package com.stanislavsharov.dpp.auth.application;
 
+import com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException;
+import com.stanislavsharov.dpp.auth.domain.LoginRateLimitException;
+import com.stanislavsharov.dpp.refreshsession.application.RefreshResult;
+import com.stanislavsharov.dpp.refreshsession.application.RefreshTokenService;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.stanislavsharov.dpp.auth.api.AuthController;
 import com.stanislavsharov.dpp.auth.api.dto.LoginRequest;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
@@ -23,10 +33,32 @@ class AuthServiceTest {
     private final UserRepository repository = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final JwtTokenService tokens = mock(JwtTokenService.class);
-    private final com.stanislavsharov.dpp.refreshsession.application.RefreshTokenService refreshTokens =
-            mock(com.stanislavsharov.dpp.refreshsession.application.RefreshTokenService.class);
+    private final RefreshTokenService refreshTokens =
+            mock(RefreshTokenService.class);
     private final AuthService service = new AuthService(repository, encoder, tokens,
             new LoginRateLimiter(5, 30, Duration.ofMinutes(15), 100), mock(EmailVerificationService.class), refreshTokens);
+
+    @Test
+    void logoutAllUsesAuthenticatedUserOnly() {
+        UUID id = UUID.randomUUID();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                id.toString(), null, List.of()));
+        SecurityContextHolder.setContext(context);
+        try {
+            service.logoutAll();
+            verify(refreshTokens).revokeAllRefreshTokens(id);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void logoutAllRejectsMissingAuthentication() {
+        SecurityContextHolder.clearContext();
+        assertThrows(ResponseStatusException.class, service::logoutAll);
+        verifyNoInteractions(refreshTokens);
+    }
 
     @Test
     void refreshIssuesAccessTokenForSessionOwner() {
@@ -34,7 +66,7 @@ class AuthServiceTest {
         User user = new User("user@example.com", "hash");
         ReflectionTestUtils.setField(user, "id", id);
         when(refreshTokens.refresh("old-refresh")).thenReturn(
-                new com.stanislavsharov.dpp.refreshsession.application.RefreshResult(user, "new-refresh"));
+                new RefreshResult(user, "new-refresh"));
         when(tokens.generateAccessToken(id)).thenReturn("new-access");
 
         var result = service.refresh("old-refresh");
@@ -49,9 +81,9 @@ class AuthServiceTest {
 
     @Test
     void rejectedRefreshDoesNotGenerateAccessToken() {
-        when(refreshTokens.refresh("bad")).thenThrow(new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.UNAUTHORIZED));
-        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.refresh("bad"));
+        when(refreshTokens.refresh("bad")).thenThrow(new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED));
+        assertThrows(ResponseStatusException.class, () -> service.refresh("bad"));
         verifyNoInteractions(tokens);
     }
 
@@ -101,7 +133,7 @@ class AuthServiceTest {
             assertThrows(InvalidCredentialsException.class,
                     () -> service.login(" USER@example.com ", "wrong-password"));
         }
-        assertThrows(com.stanislavsharov.dpp.auth.domain.LoginRateLimitException.class,
+        assertThrows(LoginRateLimitException.class,
                 () -> service.login("user@example.com", "wrong-password"));
         verify(repository, times(5)).findByEmail("user@example.com");
         verify(encoder, times(5)).matches(eq("wrong-password"), nullable(String.class));
@@ -119,7 +151,7 @@ class AuthServiceTest {
     @Test
     void weakRegistrationFailsBeforeDatabaseOrEncoding() {
         clearInvocations(encoder);
-        assertThrows(com.stanislavsharov.dpp.auth.domain.InvalidRegistrationException.class,
+        assertThrows(InvalidRegistrationException.class,
                 () -> service.register("passwordpassword", "user@example.com"));
         verifyNoInteractions(repository, encoder, tokens);
     }

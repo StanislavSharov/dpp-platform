@@ -1,5 +1,7 @@
 package com.stanislavsharov.dpp.auth.application;
 
+import org.springframework.test.annotation.DirtiesContext;
+
 import com.stanislavsharov.dpp.auth.domain.EmailVerificationToken;
 import com.stanislavsharov.dpp.auth.persistence.EmailVerificationTokenRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import(EmailVerificationTokenCleanup.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers
-@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class EmailVerificationTokenCleanupTest {
     @Container
     @ServiceConnection

@@ -1,5 +1,11 @@
 package com.stanislavsharov.dpp.auth.application;
 
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.stanislavsharov.dpp.auth.api.dto.LoginResult;
 import com.stanislavsharov.dpp.auth.domain.EmailAlreadyRegisteredException;
 import com.stanislavsharov.dpp.auth.domain.EmailNotVerifiedException;
@@ -36,7 +42,7 @@ public class AuthService {
         this.userRepository = userRepository;
         this.jwtTokenService = jwtTokenService;
         this.loginRateLimiter = loginRateLimiter;
-        this.dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
         this.emailVerificationService = emailVerificationService;
         this.refreshTokenService = refreshTokenService;
     }
@@ -112,6 +118,22 @@ public class AuthService {
     @Transactional
     public void logout (String rawToken) {
         refreshTokenService.revokeRefreshToken(rawToken);
+    }
+
+    @Transactional
+    public void logoutAll() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        UUID userId;
+        try {
+            userId = UUID.fromString(authentication.getName());
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        refreshTokenService.revokeAllRefreshTokens(userId);
     }
 
 

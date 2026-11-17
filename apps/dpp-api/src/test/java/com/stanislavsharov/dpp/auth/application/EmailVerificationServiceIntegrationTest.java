@@ -1,5 +1,8 @@
 package com.stanislavsharov.dpp.auth.application;
 
+import java.util.concurrent.Callable;
+import org.mockito.ArgumentCaptor;
+
 import com.stanislavsharov.dpp.auth.domain.EmailVerificationToken;
 import com.stanislavsharov.dpp.auth.domain.InvalidVerificationTokenException;
 import com.stanislavsharov.dpp.auth.persistence.EmailVerificationTokenRepository;
@@ -122,7 +125,7 @@ class EmailVerificationServiceIntegrationTest {
         EmailVerificationToken token = saveToken("concurrent", Instant.now().plusSeconds(3600));
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
-        java.util.concurrent.Callable<Boolean> attempt = () -> {
+        Callable<Boolean> attempt = () -> {
             ready.countDown();
             if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start timeout");
             try {
@@ -152,7 +155,7 @@ class EmailVerificationServiceIntegrationTest {
             service.issueToken(user);
             verifyNoInteractions(sender);
         });
-        var rawToken = org.mockito.ArgumentCaptor.forClass(String.class);
+        var rawToken = ArgumentCaptor.forClass(String.class);
         verify(sender).sendVerificationEmail(eq(user.getEmail()), rawToken.capture());
         assertTrue(tokens.findByTokenHash(generator.hashToken(rawToken.getValue())).isPresent());
         assertTrue(tokens.findByTokenHash(rawToken.getValue()).isEmpty());
