@@ -79,6 +79,7 @@ public class AuthController {
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, responseCookie.toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(new AuthResponse(result.accessToken(), "Bearer", accessTokenTtl.toSeconds(),
                         userMapper.toAuthResponse(result.user()))
         );
@@ -96,6 +97,24 @@ public class AuthController {
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(new AuthResponse(result.accessToken(), "Bearer", accessTokenTtl.toSeconds(),
                         userMapper.toAuthResponse(result.user())));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout (@CookieValue(name = "refresh_token", required = false) String rawToken) {
+
+        if (rawToken != null && !rawToken.isBlank()) {
+            authService.logout(rawToken);
+        }
+
+        ResponseCookie cookie = ResponseCookie.from("refresh_token", "")
+                .httpOnly(true).secure(true).path("/api/auth")
+                .maxAge(0).sameSite("Lax").build();
+
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .build();
+
     }
 
 }

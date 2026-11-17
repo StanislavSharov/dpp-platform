@@ -109,5 +109,11 @@ public class AuthService {
         return new LoginResult(jwtTokenService.generateAccessToken(user.getId()), rawToken ,user);
     }
 
+    @Transactional
+    public void logout (String rawToken) {
+        refreshTokenService.revokeRefreshToken(rawToken);
+    }
+
+
 
 }

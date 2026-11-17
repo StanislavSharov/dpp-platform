@@ -82,5 +82,18 @@ public class RefreshTokenService {
         refreshSession.revoke(now);
         return new RefreshResult(user, createRefreshToken(user));
     }
+    @Transactional
+    public void revokeRefreshToken(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
+        }
+        String hashedToken = hashToken(rawToken);
+        RefreshSession refreshSession = refreshSessionRepository.findRefreshSessionByTokenHash(hashedToken)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+
+        Instant now = Instant.now();
+
+        refreshSession.revoke(now);
+    }
 
 }
