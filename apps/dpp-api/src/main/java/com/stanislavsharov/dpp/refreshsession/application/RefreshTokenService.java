@@ -4,7 +4,8 @@ import com.stanislavsharov.dpp.refreshsession.domain.RefreshSession;
 import com.stanislavsharov.dpp.refreshsession.persistence.RefreshSessionRepository;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
-import jakarta.persistence.LockModeType;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,10 +17,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.hibernate.LockMode.PESSIMISTIC_WRITE;
 
 //
 //Алгоритм:
@@ -77,28 +74,22 @@ public class RefreshTokenService {
 
         return rawToken;
     }
-    @Transactional(LockModeType.PESSIMISTIC_WRITE)
+    @Transactional
     public RefreshResult refresh (String rawToken){
         if (rawToken == null || rawToken.isBlank()) {
-            throw new IllegalArgumentException("Raw token is not available");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
         String hashedToken = hashToken(rawToken);
-        Optional<RefreshSession> refreshSession = refreshSessionRepository.findRefreshSessionByTokenHash(hashedToken)
-                .orElseThrow(()-> new RuntimeException("No refresh session found"));
-
-        if (refreshSession.isEmpty()){
-            throw new RuntimeException("No refresh session found");
+        RefreshSession refreshSession = refreshSessionRepository.findByTokenHashForUpdate(hashedToken)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+        Instant now = Instant.now();
+        if (!refreshSession.isActive(now)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
+        User user = refreshSession.getUser();
 
-        UUID userId = refreshSession.get().getId();
-        User user = userRepository.findById(userId).orElseThrow(()-> new RuntimeException("No user found"));
-
-
-        RefreshResult result = new RefreshResult(user,createRefreshToken(user));
-
-
-        return result;
-
+        refreshSession.revoke(now);
+        return new RefreshResult(user, createRefreshToken(user));
     }
 
 }
