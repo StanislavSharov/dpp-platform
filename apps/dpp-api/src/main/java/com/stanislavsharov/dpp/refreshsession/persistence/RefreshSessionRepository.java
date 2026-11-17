@@ -10,4 +10,5 @@ import java.util.UUID;
 public interface RefreshSessionRepository extends JpaRepository<RefreshSession, UUID> {
     Optional<RefreshSession> findRefreshSessionByTokenHash(String tokenHash);
     List<RefreshSession> findAllByUser_Id (UUID userId);
+
 }
