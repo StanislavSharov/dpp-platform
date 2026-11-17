@@ -13,9 +13,6 @@ import java.util.UUID;
 
 public interface RefreshSessionRepository extends JpaRepository<RefreshSession, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select session from RefreshSession session where session.tokenHash = :tokenHash")
-    Optional<RefreshSession> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
-
     Optional<RefreshSession> findRefreshSessionByTokenHash(String tokenHash);
     List<RefreshSession> findAllByUser_Id (UUID userId);
 

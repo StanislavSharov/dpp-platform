@@ -80,7 +80,7 @@ public class RefreshTokenService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
         String hashedToken = hashToken(rawToken);
-        RefreshSession refreshSession = refreshSessionRepository.findByTokenHashForUpdate(hashedToken)
+        RefreshSession refreshSession = refreshSessionRepository.findRefreshSessionByTokenHash(hashedToken)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
         Instant now = Instant.now();
         if (!refreshSession.isActive(now)) {
