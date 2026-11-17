@@ -1,9 +1,57 @@
 package com.stanislavsharov.dpp.refreshsession.application;
 
+import com.stanislavsharov.dpp.refreshsession.persistence.RefreshSessionRepository;
+import com.stanislavsharov.dpp.user.domain.User;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.HexFormat;
+
+//
+//Алгоритм:
+//        1. Згенерувати криптографічно випадковий Refresh Token.
+//        2. Обчислити SHA-256 від оригінального токена.
+//        3. Визначити expiresAt, додавши 7 днів до поточного часу.
+//        4. Створити RefreshSession(user, tokenHash, expiresAt).
+//        5. Зберегти сесію через Repository.
+//        6. Повернути оригінальний токен.
 @Service
 public class RefreshTokenService {
+    private final RefreshSessionRepository refreshSessionRepository;
+    private final Duration refreshTokenTTL = Duration.ofDays(7);
+    private final SecureRandom secureRandom = new SecureRandom();
 
+    public RefreshTokenService (RefreshSessionRepository refreshSessionRepository) {
+        this.refreshSessionRepository = refreshSessionRepository;
+
+    }
+
+    public String generateRawToken(){
+        byte[] bytes = new byte[32];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    public String hashToken(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new IllegalArgumentException("Raw token is not available");
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashedToken = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashedToken);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+
+    }
+
+
+    public String createRefreshToken(User user){}
 
 }
