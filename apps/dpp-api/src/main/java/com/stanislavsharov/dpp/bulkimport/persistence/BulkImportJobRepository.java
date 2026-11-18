@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface BulkImportJobRepository extends JpaRepository<BulkImportJob, UUID> {
+    boolean existsByOrganization_Id(UUID organizationId);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select job from BulkImportJob job where job.id = :id")
     Optional<BulkImportJob> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") UUID id);

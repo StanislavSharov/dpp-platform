@@ -12,6 +12,10 @@ import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
 import com.stanislavsharov.dpp.auth.domain.InvalidCredentialsException;
+import com.stanislavsharov.dpp.product.persistence.ProductRepository;
+import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -30,12 +34,17 @@ public class OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
     private final MembershipRepository membershipRepository;
+    private final ProductRepository products;
+    private final BulkImportJobRepository importJobs;
 
     public OrganizationService(OrganizationRepository organizationRepository,
-                               UserRepository userRepository, MembershipRepository membershipRepository) {
+                               UserRepository userRepository, MembershipRepository membershipRepository,
+                               ProductRepository products, BulkImportJobRepository importJobs) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
+        this.products = products;
+        this.importJobs = importJobs;
     }
     @Transactional
     public Organization create (String name, String slug,  Authentication authentication){
@@ -109,8 +118,16 @@ public class OrganizationService {
     @PreAuthorize("@orgAuth.canDelete(#id, authentication)")
     public void delete(UUID id) {
         requireId(id, "id");
-        Organization organization = findById(id);
+        Organization organization = organizationRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new OrganizationNotFoundException(id));
+        if (products.existsByOrganization_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Organization has products");
+        }
+        if (importJobs.existsByOrganization_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Organization has import jobs");
+        }
+        membershipRepository.deleteAllByOrganizationId(id);
         organizationRepository.delete(organization);
-//        organizationRepository.flush();
+        organizationRepository.flush();
     }
 }

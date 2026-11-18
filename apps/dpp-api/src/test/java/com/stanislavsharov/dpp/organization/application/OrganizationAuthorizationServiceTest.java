@@ -1,5 +1,8 @@
 package com.stanislavsharov.dpp.organization.application;
 
+import com.stanislavsharov.dpp.product.persistence.ProductRepository;
+import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
+
 import com.stanislavsharov.dpp.membership.domain.Membership;
 import com.stanislavsharov.dpp.membership.domain.MembershipRole;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
@@ -62,9 +65,17 @@ class OrganizationAuthorizationServiceTest {
                 .thenReturn(Optional.of(membership(organization, role)));
 
         if (allowed) {
-            when(organizations.findById(ORGANIZATION_ID)).thenReturn(Optional.of(organization));
+            if (action == Action.DELETE) {
+                when(organizations.findByIdForUpdate(ORGANIZATION_ID)).thenReturn(Optional.of(organization));
+            } else {
+                when(organizations.findById(ORGANIZATION_ID)).thenReturn(Optional.of(organization));
+            }
             assertDoesNotThrow(() -> invoke(action, ORGANIZATION_ID));
-            verify(organizations).findById(ORGANIZATION_ID);
+            if (action == Action.DELETE) {
+                verify(organizations).findByIdForUpdate(ORGANIZATION_ID);
+            } else {
+                verify(organizations).findById(ORGANIZATION_ID);
+            }
             switch (action) {
                 case READ -> assertEquals("Original", organization.getName());
                 case UPDATE -> {
@@ -72,7 +83,11 @@ class OrganizationAuthorizationServiceTest {
                     assertEquals("updated", organization.getSlug());
                     verify(organizations).existsBySlugAndIdNot("updated", ORGANIZATION_ID);
                 }
-                case DELETE -> verify(organizations).delete(organization);
+                case DELETE -> {
+                    verify(memberships).deleteAllByOrganizationId(ORGANIZATION_ID);
+                    verify(organizations).delete(organization);
+                    verify(organizations).flush();
+                }
             }
             verifyNoMoreInteractions(organizations);
         } else {
@@ -152,6 +167,8 @@ class OrganizationAuthorizationServiceTest {
     @EnableMethodSecurity
     @Import({OrganizationService.class, OrganizationAuthorizationService.class})
     static class Config {
+        @Bean ProductRepository products() { return mock(ProductRepository.class); }
+        @Bean BulkImportJobRepository importJobs() { return mock(BulkImportJobRepository.class); }
         @Bean
         com.stanislavsharov.dpp.user.persistence.UserRepository users() {
             return mock(com.stanislavsharov.dpp.user.persistence.UserRepository.class);

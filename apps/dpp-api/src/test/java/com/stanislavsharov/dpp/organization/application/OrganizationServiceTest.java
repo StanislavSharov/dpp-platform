@@ -10,6 +10,8 @@ import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
 import com.stanislavsharov.dpp.user.domain.User;
 import com.stanislavsharov.dpp.user.domain.UserNotFoundException;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
+import com.stanislavsharov.dpp.product.persistence.ProductRepository;
+import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.mockito.ArgumentCaptor;
 import java.util.List;
@@ -34,6 +36,8 @@ class OrganizationServiceTest {
     private UserRepository users;
     @Mock
     private MembershipRepository memberships;
+    @Mock private ProductRepository products;
+    @Mock private BulkImportJobRepository importJobs;
     @InjectMocks
     private OrganizationService service;
 
@@ -178,23 +182,28 @@ class OrganizationServiceTest {
     void deleteRemovesExistingOrganization() {
         UUID id = UUID.randomUUID();
         Organization organization = new Organization("Name", "slug");
-        when(repository.findById(id)).thenReturn(Optional.of(organization));
+        when(repository.findByIdForUpdate(id)).thenReturn(Optional.of(organization));
 
         service.delete(id);
 
-        var order = inOrder(repository);
-        order.verify(repository).findById(id);
+        var order = inOrder(repository, products, importJobs, memberships);
+        order.verify(repository).findByIdForUpdate(id);
+        order.verify(products).existsByOrganization_Id(id);
+        order.verify(importJobs).existsByOrganization_Id(id);
+        order.verify(memberships).deleteAllByOrganizationId(id);
         order.verify(repository).delete(organization);
+        order.verify(repository).flush();
         verifyNoMoreInteractions(repository);
     }
 
     @Test
     void deleteMissingOrganizationDoesNotWrite() {
         UUID id = UUID.randomUUID();
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        when(repository.findByIdForUpdate(id)).thenReturn(Optional.empty());
 
         assertThrows(OrganizationNotFoundException.class, () -> service.delete(id));
-        verify(repository).findById(id);
+        verify(repository).findByIdForUpdate(id);
+        verifyNoInteractions(products, importJobs, memberships);
         verifyNoMoreInteractions(repository);
     }
 }

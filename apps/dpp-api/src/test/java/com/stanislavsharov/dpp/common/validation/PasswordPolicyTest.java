@@ -15,11 +15,18 @@ class PasswordPolicyTest {
 
     @Test
     void rejectsMissingShortCommonRepeatedAndOversizePasswords() {
-        for (String value : new String[]{null, "", " ".repeat(15), "shortPassword", "x".repeat(15),
+        for (String value : new String[]{null, "", " ".repeat(10), "shortPass", "x".repeat(10),
                 "passwordpassword", "123456789012345", "ab".repeat(37), "пароль".repeat(7)}) {
             assertFalse(PasswordPolicy.isStrong(value));
         }
         assertTrue(PasswordPolicy.isValidInput("oldpass123"));
+    }
+
+    @Test
+    void acceptsTenCharactersButRejectsNine() {
+        assertFalse(PasswordPolicy.isStrong("abcdefghi"));
+        assertTrue(PasswordPolicy.isStrong("abcdefghij"));
+        assertTrue(PasswordPolicy.isStrong("shortPassword"));
     }
 
     @Test

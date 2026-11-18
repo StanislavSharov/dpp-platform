@@ -8,6 +8,8 @@ import com.stanislavsharov.dpp.organization.application.OrganizationService;
 import com.stanislavsharov.dpp.organization.persistence.OrganizationRepository;
 import com.stanislavsharov.dpp.user.application.UserService;
 import com.stanislavsharov.dpp.user.persistence.UserRepository;
+import com.stanislavsharov.dpp.product.persistence.ProductRepository;
+import com.stanislavsharov.dpp.bulkimport.persistence.BulkImportJobRepository;
 import org.junit.jupiter.api.Test;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +22,8 @@ class IdentifierValidationTest {
         var organizations = mock(OrganizationRepository.class);
         var memberships = mock(MembershipRepository.class);
         var userService = new UserService(users);
-        var organizationService = new OrganizationService(organizations, users, memberships);
+        var organizationService = new OrganizationService(organizations, users, memberships,
+                mock(ProductRepository.class), mock(BulkImportJobRepository.class));
         var membershipService = new MemberShipService(memberships, users, organizations);
         UUID valid = UUID.randomUUID();
         for (UUID invalid : new UUID[]{null, new UUID(0, 0)}) {

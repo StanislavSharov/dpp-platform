@@ -14,6 +14,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -44,8 +46,10 @@ class OrganizationServiceIntegrationTest extends com.stanislavsharov.dpp.support
     @Autowired
     private OrganizationService service;
 
-    @Autowired
+    @MockitoSpyBean
     private OrganizationRepository repository;
+
+    @Autowired private JdbcTemplate jdbc;
 
     @Autowired
     private UserRepository users;
@@ -66,6 +70,8 @@ class OrganizationServiceIntegrationTest extends com.stanislavsharov.dpp.support
         transactionTemplate =
                 new TransactionTemplate(transactionManager);
 
+        jdbc.update("DELETE FROM bulk_import_jobs");
+        jdbc.update("DELETE FROM products");
         memberships.deleteAll();
         repository.deleteAll();
         users.deleteAll();
@@ -77,6 +83,59 @@ class OrganizationServiceIntegrationTest extends com.stanislavsharov.dpp.support
     @AfterEach
     void clearAuthentication() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void deleteRemovesOnlyTargetMembershipsAndKeepsUsers() {
+        Organization target = service.create("Target", "target", authentication);
+        Organization other = service.create("Other", "other", authentication);
+        User member = users.saveAndFlush(new User("member@example.com", "hash"));
+        memberships.saveAndFlush(new Membership(member, target, MembershipRole.VIEWER));
+        service.delete(target.getId());
+        assertFalse(repository.existsById(target.getId()));
+        assertTrue(memberships.findAllByOrganization_Id(target.getId()).isEmpty());
+        assertEquals(1, memberships.findAllByOrganization_Id(other.getId()).size());
+        assertTrue(users.existsById(owner.getId()));
+        assertTrue(users.existsById(member.getId()));
+    }
+
+    @Test
+    void failedOrganizationDeleteRollsBackMembershipDeletion() {
+        Organization target = service.create("Target", "target", authentication);
+        doAnswer(call -> {
+            assertEquals(0, jdbc.queryForObject("select count(*) from memberships where organization_id = ?", Integer.class, target.getId()));
+            throw new DataIntegrityViolationException("Simulated organization delete failure");
+        }).when(repository).delete(any(Organization.class));
+        assertThrows(DataIntegrityViolationException.class, () -> service.delete(target.getId()));
+        assertTrue(repository.existsById(target.getId()));
+        assertEquals(1, memberships.findAllByOrganization_Id(target.getId()).size());
+    }
+
+    @Test
+    void productsBlockDeletionWithoutRemovingMemberships() {
+        Organization target = service.create("Target", "target", authentication);
+        UUID category = UUID.randomUUID();
+        jdbc.update("insert into product_categories(id,code,name) values (?, ?, ?)", category, category.toString(), "Category");
+        UUID product = UUID.randomUUID();
+        jdbc.update("insert into products(id,organization_id,category_id,identifier,name) values (?,?,?,?,?)",
+                product, target.getId(), category, "SKU", "Product");
+        assertEquals(409, assertThrows(ResponseStatusException.class, () -> service.delete(target.getId())).getStatusCode().value());
+        assertEquals(1, memberships.findAllByOrganization_Id(target.getId()).size());
+        assertEquals(1, jdbc.queryForObject("select count(*) from products where id = ?", Integer.class, product));
+    }
+
+    @Test
+    void importJobsBlockDeletionWithoutRemovingMemberships() {
+        Organization target = service.create("Target", "target", authentication);
+        UUID category = UUID.randomUUID(), schema = UUID.randomUUID(), version = UUID.randomUUID();
+        jdbc.update("insert into product_categories(id,code,name) values (?,?,?)", category, category.toString(), "Category");
+        jdbc.update("insert into passport_schemas(id,category_id,code,name) values (?,?,?,?)", schema, category, "CODE", "Schema");
+        jdbc.update("insert into passport_schema_versions(id,schema_id,version_number,schema_definition) values (?,?,1,'{}'::jsonb)", version, schema);
+        jdbc.update("insert into bulk_import_jobs(id,organization_id,created_by,category_id,schema_version_id,mapping,file_reference) values (?,?,?,?,?,'{\"SKU\":\"product.identifier\"}'::jsonb,'test.csv')",
+                UUID.randomUUID(), target.getId(), owner.getId(), category, version);
+        assertEquals(409, assertThrows(ResponseStatusException.class, () -> service.delete(target.getId())).getStatusCode().value());
+        assertTrue(repository.existsById(target.getId()));
+        assertEquals(1, memberships.findAllByOrganization_Id(target.getId()).size());
     }
 
     @Test

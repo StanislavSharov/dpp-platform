@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 
 public final class PasswordPolicy {
-    public static final String MESSAGE = "Password must contain at least 15 characters, at most 72 UTF-8 bytes, and must not be a common or repeated password";
+    public static final String MESSAGE = "Password must contain at least 10 characters, at most 72 UTF-8 bytes, and must not be a common or repeated password";
     private static final Set<String> COMMON = Set.of(
             "123456789012345", "1234567890123456", "12345678901234567890",
             "passwordpassword", "password123456789", "qwertyuiopasdfgh", "qwertyuiopasdfghjkl");

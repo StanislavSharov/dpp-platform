@@ -20,6 +20,7 @@ public interface ProductRepository extends JpaRepository <Product, UUID> {
     Optional<Product> findByOrganization_IdAndId(UUID organizationId, UUID productId);
 
     boolean existsByOrganization_IdAndIdentifier(UUID organizationId, String identifier);
+    boolean existsByOrganization_Id(UUID organizationId);
 
 
 }

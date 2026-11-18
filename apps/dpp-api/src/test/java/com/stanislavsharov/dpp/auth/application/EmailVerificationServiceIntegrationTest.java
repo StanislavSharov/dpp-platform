@@ -37,7 +37,8 @@ import static org.mockito.Mockito.*;
 
 @DataJpaTest(properties = {"spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop",
         "app.email-verification.cleanup-cron=-"})
-@Import({EmailVerificationService.class, VerificationTokenGenerator.class, VerificationEmailRequestedListener.class})
+@Import({EmailVerificationService.class, VerificationTokenGenerator.class, VerificationEmailRequestedListener.class,
+        VerificationResendRateLimiter.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

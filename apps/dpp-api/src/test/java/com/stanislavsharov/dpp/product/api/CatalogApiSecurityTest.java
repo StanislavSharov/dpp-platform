@@ -2,6 +2,7 @@ package com.stanislavsharov.dpp.product.api;
 
 import com.stanislavsharov.dpp.common.api.GlobalExceptionHandler;
 import com.stanislavsharov.dpp.common.security.SecurityConfig;
+import com.stanislavsharov.dpp.systemuserroles.persistence.SystemUserRoleRepository;
 import com.stanislavsharov.dpp.membership.domain.*;
 import com.stanislavsharov.dpp.membership.persistence.MembershipRepository;
 import com.stanislavsharov.dpp.organization.domain.Organization;
@@ -236,7 +237,7 @@ class CatalogApiSecurityTest {
     @ParameterizedTest
     @ValueSource(strings = {"read", "ROLE_ADMIN", "ADMIN"})
     void currentJwtConverterDoesNotGrantGlobalAdminFromScope(String scope) throws Exception {
-        // Characterizes the current production limitation: scope becomes SCOPE_*, never ROLE_ADMIN.
+        // JWT scopes cannot replace a SYSTEM_ADMIN role stored in the database.
         when(decoder.decode("valid")).thenReturn(jwt(scope));
         perform(post(CATEGORIES).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"CODE\",\"name\":\"Name\"}"))
                 .andExpect(status().isForbidden());
@@ -274,6 +275,7 @@ class CatalogApiSecurityTest {
             ProductService.class, ProductAuthorizationService.class, ProductCategoryController.class,
             ProductCategoryMapper.class, ProductCategoryService.class, ProductCategoryAuthorizationService.class})
     static class Config {
+        @Bean SystemUserRoleRepository systemRoles() { return mock(SystemUserRoleRepository.class); }
         @Bean JwtDecoder decoder() { return mock(JwtDecoder.class); }
         @Bean ProductRepository products() { return mock(ProductRepository.class); }
         @Bean ProductCategoryRepository categories() { return mock(ProductCategoryRepository.class); }
