@@ -1,44 +1,53 @@
 export class ApiError extends Error {
-
   public readonly status: number;
   public readonly code: string;
 
-  constructor(
-    status: number,
-    code: string,
-    message: string
-  ) {
+  constructor(status: number, code: string, message: string) {
     super(message);
-    this.name = 'ApiError'
+    this.name = "ApiError";
     this.status = status;
     this.code = code;
   }
 }
 
-
 export async function get<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await fetch(path, {
+    headers: { Accept: "application/json" },
+  });
 
   if (!response.ok) {
-    throw new Error(`HTTP error: ${response.status}`);
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      // Proxies and servers may return an empty or non-JSON error body.
+    }
+
+    const code =
+      typeof body === "object" && body !== null &&
+      "code" in body && typeof body.code === "string" && body.code.trim()
+        ? body.code
+        : `HTTP_${response.status}`;
+    const message =
+      typeof body === "object" && body !== null &&
+      "message" in body && typeof body.message === "string" && body.message.trim()
+        ? body.message
+        : `Request failed with status ${response.status}`;
+
+    throw new ApiError(response.status, code, message);
   }
 
-  const data = await response.json();
+  if (response.status === 204 || response.status === 205) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  if (!text.trim()) return undefined as T;
+
+  const data: unknown = JSON.parse(text);
 
   return data as T;
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 // const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 //
