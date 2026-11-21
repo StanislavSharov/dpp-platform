@@ -7,5 +7,6 @@ export type AuthContextValue = AuthState & {
   login: (credentials: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
   restore: () => Promise<void>;
+  dismissRestoreError: () => void;
 };
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);

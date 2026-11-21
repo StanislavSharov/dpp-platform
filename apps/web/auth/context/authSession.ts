@@ -48,6 +48,10 @@ export class AuthSession {
       if (this.state.status === 'loading') this.publish({ ...this.state, status: 'error', error });
     }
   };
+  dismissRestoreError = () => {
+    // An explicit choice to sign in must not bypass pending work or failed logout.
+    if (this.state.status === 'error') this.expire();
+  };
   private async token() {
     if (this.state.status !== 'authenticated') throw new ApiError(401, 'SESSION_EXPIRED', 'Please sign in again.');
     if (Date.now() < this.expiresAt - 30000 && this.state.accessToken) return this.state.accessToken;

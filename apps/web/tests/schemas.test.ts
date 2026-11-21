@@ -1,7 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { registerSchema, loginSchema, organizationSchema, verificationSchema } from '../src/shared/forms/schemas';
+import { authUserSchema, userResponseSchema } from '../auth/api/authTypes';
 
 describe('Backend validation contracts', () => {
+  it('distinguishes the registration UserResponse from the session user DTO', () => {
+    const user = { id: 'user-id', email: 'a@example.com', firstName: null, lastName: null };
+    const response = { ...user, createdAt: '2026-11-22T00:00:00Z', updatedAt: '2026-11-22T00:00:00Z' };
+    expect(userResponseSchema.parse(response)).toEqual(response);
+    expect(userResponseSchema.safeParse(user).success).toBe(false);
+    expect(authUserSchema.parse(user)).toEqual(user);
+  });
   it('accepts existing short login passwords but requires strong registration passwords', () => {
     expect(loginSchema.safeParse({ email: 'a@example.com', password: 'old' }).success).toBe(true);
     expect(registerSchema.safeParse({ email: 'a@example.com', password: 'old' }).success).toBe(false);
