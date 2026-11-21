@@ -31,7 +31,7 @@ export function AuthFormPage({ mode }: { mode: Mode }) {
       if (mode === 'login') {
         await login(values);
         const from = location.state?.from;
-        navigate(typeof from === 'string' && /^\/(dashboard|organizations)(\/|$|\?)/.test(from) ? from : '/dashboard', { replace: true });
+        navigate(typeof from === 'string' && /^\/(dashboard|organizations|products)(\/|$|\?)/.test(from) ? from : '/dashboard', { replace: true });
       } else if (mode === 'register') {
         await authApi.register(values);
         setSuccess(true);

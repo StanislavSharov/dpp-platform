@@ -13,7 +13,10 @@ export class ApiError extends Error {
   }
 }
 
-export type RequestOptions = Omit<RequestInit, 'method' | 'body'> & { auth?: boolean };
+export type RequestOptions = Omit<RequestInit, 'method' | 'body'> & {
+  auth?: boolean;
+  parseResponse?: (text: string) => unknown;
+};
 export type AuthAdapter = {
   token: () => Promise<string>;
   refresh: (rejectedToken: string) => Promise<string>;
@@ -27,7 +30,7 @@ export function createApiClient() {
   async function request<T>(method: string, path: string, options: RequestOptions = {}, body?: unknown): Promise<T> {
     // Never forward a session credential to a caller-supplied external origin.
     if (!path.startsWith('/api/')) throw new Error('API requests must use a local /api/ path');
-    const { auth = true, ...init } = options;
+    const { auth = true, parseResponse = JSON.parse, ...init } = options;
     const revision = authAdapter?.revision();
     const assertCurrent = () => {
       init.signal?.throwIfAborted();
@@ -69,7 +72,7 @@ export function createApiClient() {
         authAdapter.expire();
       }
       let data: unknown;
-      try { data = text ? JSON.parse(text) : undefined; } catch {
+      try { data = text ? (response.ok ? parseResponse(text) : JSON.parse(text)) : undefined; } catch {
         if (response.ok) throw new ApiError(502, 'INVALID_RESPONSE', 'The server returned an invalid response.');
       }
       if (!response.ok) {

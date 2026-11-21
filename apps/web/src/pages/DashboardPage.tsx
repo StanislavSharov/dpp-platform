@@ -13,6 +13,7 @@ export function DashboardPage() {
     <div className="page-heading"><p className="breadcrumb">Workspace / Overview</p><h1>Console home</h1><p>Your account and active organization workspace.</p></div>
     <ErrorNotice error={workspace.error} />
     {workspace.error && <button className="secondary-button" disabled={workspace.isFetching || delay > 0} onClick={workspace.reload}>{delay ? `Retry in ${delay}s` : 'Retry organizations'}</button>}
+    <div className="catalog-toolbar"><Link className="secondary-button" to="/products">Open product catalog</Link></div>
     <div className="dashboard-grid">
       <section className="panel" aria-labelledby="account-title">
         <div className="panel-heading"><h2 id="account-title">Your account</h2><span className="status-label">Signed in</span></div>

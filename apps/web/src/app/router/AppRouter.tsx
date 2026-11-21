@@ -11,6 +11,10 @@ import { PublicPassportPage } from '../../pages/PublicPassportPage';
 import { ProtectedRoute, GuestRoute } from './AuthRoutes';
 import { OrganizationProvider } from '../../organizations/OrganizationProvider';
 import { useAuth } from '../../../auth/hooks/useAuth';
+import { CatalogGate, ProductListPage, ProductLayout, ProductOverviewPage } from '../../catalog/ProductPages';
+import { BatteryPage } from '../../catalog/BatteryPage';
+import { BatchLayout, BatchListPage, BatchOverviewPage } from '../../catalog/BatchPages';
+import { ItemDetailPage } from '../../catalog/ItemPages';
 
 function Workspace() {
   const { user } = useAuth();
@@ -34,6 +38,18 @@ export function AppRoutes() {
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/organizations" element={<OrganizationsPage />} />
+          <Route path="/products" element={<CatalogGate />}>
+            <Route index element={<ProductListPage />} />
+            <Route path=":productId" element={<ProductLayout />}>
+              <Route index element={<ProductOverviewPage />} />
+              <Route path="battery" element={<BatteryPage />} />
+              <Route path="batches" element={<BatchListPage />} />
+              <Route path="batches/:batchId" element={<BatchLayout />}>
+                <Route index element={<BatchOverviewPage />} />
+                <Route path="items/:itemId" element={<ItemDetailPage />} />
+              </Route>
+            </Route>
+          </Route>
         </Route>
       </Route>
     </Route>
