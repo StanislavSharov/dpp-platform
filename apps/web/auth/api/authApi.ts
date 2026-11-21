@@ -1,4 +1,4 @@
-import { apiClient, get } from '../../src/shared/api/apiClient';
+import { apiClient } from '../../src/shared/api/apiClient';
 import type { AuthResponse, LoginRequest } from './authTypes';
 
 export function login (credentials: LoginRequest): Promise<AuthResponse> {

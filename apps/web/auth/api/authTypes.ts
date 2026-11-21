@@ -1,8 +1,7 @@
 export type LoginRequest = {
-    email: string;
-    password: string
-}
-
+  email: string;
+  password: string;
+};
 
 export type AuthUser = {
   id: string;
@@ -17,4 +16,3 @@ export interface AuthResponse {
   expiresIn: number;
   user: AuthUser;
 }
-
