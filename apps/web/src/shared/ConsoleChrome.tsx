@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router'
+import { Link } from 'react-router'
 import type { ReactNode } from 'react'
 
 export function ConsoleIcon({ kind = 'box' }: { kind?: 'box' | 'home' | 'document' | 'menu' }) {
@@ -13,6 +13,7 @@ export function ConsoleIcon({ kind = 'box' }: { kind?: 'box' | 'home' | 'documen
 export function ConsoleHeader({ children }: { children?: ReactNode }) {
   return <header className="console-header"><Link className="brand" to="/dashboard"><ConsoleIcon />DPP Platform</Link><span className="header-context">Digital Product Passport</span><div className="header-actions">{children}</div></header>
 }
+const currentYear = new Date().getFullYear()
 export function ConsoleFooter() {
-  return <footer className="console-footer"><span>© {new Date().getFullYear()} DPP Platform</span><span>Digital Product Passport</span></footer>
+  return <footer className="console-footer"><span>© {currentYear} DPP Platform</span><span>Digital Product Passport</span></footer>
 }

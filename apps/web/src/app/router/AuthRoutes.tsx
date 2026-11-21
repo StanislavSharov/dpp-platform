@@ -1,0 +1,35 @@
+import { Navigate, Outlet, useLocation } from 'react-router';
+import { useAuth } from '../../../auth/hooks/useAuth';
+import { ErrorNotice } from '../../shared/Feedback';
+import { useRetryDelay } from '../../shared/useRetryDelay';
+import { ConsoleHeader, ConsoleFooter } from '../../shared/ConsoleChrome';
+
+export function SessionStatus() {
+  const { status, error, restore, logout } = useAuth();
+  const delay = useRetryDelay(error);
+  const logoutFailed = status === 'logout-error';
+  return <main className="public-page">
+    <section className="page-card">
+      <h1>{logoutFailed ? 'Sign-out incomplete' : status === 'error' ? 'Cannot restore your session' : 'Please wait'}</h1>
+      {(status === 'loading' || status === 'signing-out') && <p role="status">{status === 'signing-out' ? 'Revoking your session…' : 'Restoring your session…'}</p>}
+      <ErrorNotice error={error} />
+      {logoutFailed && <p>Your local session is cleared, but server revocation could not be confirmed. Retry to finish signing out.</p>}
+      {(status === 'error' || logoutFailed) && <button className="primary-button" disabled={delay > 0} onClick={() => { void (logoutFailed ? logout() : restore()).catch(() => undefined); }}>{delay ? `Retry in ${delay}s` : 'Retry'}</button>}
+    </section>
+  </main>;
+}
+
+export function ProtectedRoute() {
+  const auth = useAuth();
+  const location = useLocation();
+  if (auth.status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!auth.isAuthenticated) return <div className="application-shell"><ConsoleHeader /><SessionStatus /><ConsoleFooter /></div>;
+  return <Outlet />;
+}
+
+export function GuestRoute() {
+  const auth = useAuth();
+  if (auth.isAuthenticated) return <Navigate to="/dashboard" replace />;
+  if (auth.status !== 'anonymous') return <SessionStatus />;
+  return <Outlet />;
+}

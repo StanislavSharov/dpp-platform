@@ -1,18 +1,11 @@
-export type LoginRequest = {
-  email: string;
-  password: string;
-};
+import { z } from 'zod';
 
-export type AuthUser = {
-  id: string;
-  email: string;
-  firstName: string | null;
-  lastName: string | null;
-};
-
-export interface AuthResponse {
-  accessToken: string;
-  tokenType: string;
-  expiresIn: number;
-  user: AuthUser;
-}
+export const authUserSchema = z.object({
+  id: z.string(), email: z.string(), firstName: z.string().nullable(), lastName: z.string().nullable(),
+});
+export const authResponseSchema = z.object({
+  accessToken: z.string().min(1), tokenType: z.literal('Bearer'), expiresIn: z.number().positive(), user: authUserSchema,
+});
+export type LoginRequest = { email: string; password: string };
+export type AuthUser = z.infer<typeof authUserSchema>;
+export type AuthResponse = z.infer<typeof authResponseSchema>;

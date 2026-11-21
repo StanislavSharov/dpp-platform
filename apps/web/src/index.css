@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   font-family: "Segoe UI", Arial, sans-serif;
   color: #16191f;
   background: #ffffff;
@@ -11,10 +11,6 @@
   --color-muted: #f2f3f3;
   --color-border: #d5dbdb;
   --color-secondary: #52606d;
-  /* Backdrop settings apply only to the login page. */
-  --app-background-image: none;
-  --app-background-color: #dce3e5;
-  --app-background-position: center;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { min-width: 320px; min-height: 100%; margin: 0; }
@@ -32,4 +28,3 @@ button, a { -webkit-tap-highlight-color: transparent; }
 h1, h2, p { margin-top: 0; }
 h1 { margin-bottom: 6px; font-size: 1.5rem; line-height: 1.3; font-weight: 700; }
 h2 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 700; }
-

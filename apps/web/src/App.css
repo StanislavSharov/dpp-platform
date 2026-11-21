@@ -1,7 +1,5 @@
-﻿#root { padding: 0; }
+#root { padding: 0; }
 .application-shell { width: 100%; min-height: 100svh; display: flex; flex-direction: column; background: var(--color-surface); overflow: clip; }
-.login-frame { min-height: 100svh; padding: clamp(16px, 4vh, 40px) 24px; background: var(--app-background-color) var(--app-background-image) var(--app-background-position) / cover fixed; }
-.login-frame .application-shell { width: min(1280px, 100%); min-height: calc(100svh - 80px); margin: 0 auto; border: 1px solid #aab7b8; border-radius: 6px; }
 .console-header { min-height: 52px; display: flex; align-items: center; gap: 24px; padding: 10px 20px; color: white; background: var(--color-dark); }
 .brand { display: inline-flex; align-items: center; flex-shrink: 0; gap: 9px; color: white; font-weight: 700; font-size: 1rem; text-decoration: none; }
 .console-icon { width: 20px; height: 20px; flex-shrink: 0; }
@@ -56,12 +54,9 @@ th, td { padding: 10px 8px; border-bottom: 1px solid var(--color-border); white-
 .navigation-toggle { display: none; color: white; background: transparent; border: 1px solid #687078; border-radius: 3px; padding: 7px; cursor: pointer; }
 .skip-link { position: fixed; top: -100px; left: 16px; padding: 10px; z-index: 10; background: white; }
 .skip-link:focus { top: 8px; }
-@media (min-width: 1500px) { .login-frame { padding-top: 6vh; } .login-frame .application-shell { min-height: 84svh; } }
 @media (max-width: 1050px) { .header-context { display: none; } .dashboard-body { grid-template-columns: 180px minmax(0, 1fr); } .dashboard-content { padding: 20px; } .dashboard-grid { gap: 16px; } }
 @media (max-width: 800px) { .dashboard-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) {
-  .login-frame { padding: 0; }
-  .login-frame .application-shell { min-height: 100svh; border: 0; border-radius: 0; }
   .console-header { gap: 12px; padding: 10px 16px; flex-wrap: wrap; }
   .header-actions { gap: 12px; }
   .account-label { display: none; }
@@ -92,3 +87,34 @@ th, td { padding: 10px 8px; border-bottom: 1px solid var(--color-border); white-
 .login-help { border-top: 1px solid var(--color-border); margin: 24px 0 0; padding-top: 18px; font-size: .8125rem; }
 .form-error { padding: 10px 12px; color: #8d1711; background: #fff3f2; border: 1px solid #d99591; border-left: 3px solid #b42318; border-radius: 3px; }
 
+
+
+.section-body { padding: 16px; }
+.section-body > p:last-child { margin-bottom: 0; }
+.create-organization { margin-top: 24px; }
+.compact-form { max-width: 560px; }
+.field-error { color: #a21b13; font-size: .8125rem; margin: 4px 0 0; }
+.field-help { color: var(--color-secondary); font-size: .8125rem; margin: 6px 0 0; }
+.auth-links { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.success-notice { padding: 12px; border: 1px solid #7da88b; background: #f0f8f3; color: #245535; }
+.secondary-button { padding: 6px 12px; min-height: 36px; border: 1px solid #879596; border-radius: 3px; background: white; color: #075ba8; cursor: pointer; font-weight: 600; }
+.secondary-button:disabled { opacity: .6; cursor: default; }
+.header-button { background: transparent; color: white; border: 1px solid #879596; padding: 6px 10px; border-radius: 3px; white-space: nowrap; cursor: pointer; }
+.organization-switcher { min-width: 0; }
+.organization-switcher select { width: 220px; max-width: 100%; min-height: 36px; padding: 5px 8px; color: white; background: var(--color-dark); border: 1px solid #879596; border-radius: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.dashboard-grid { margin-top: 16px; }
+.sidebar-note { overflow-wrap: anywhere; }
+.table-scroll { padding-bottom: 12px; }
+@media (max-width: 1100px) { .header-context { display: none; } .account-label { max-width: 180px; } }
+@media (max-width: 700px) {
+  .console-header { flex-wrap: wrap; }
+  .header-actions { flex-wrap: wrap; }
+  .organization-switcher select { width: 180px; }
+  .account-label { display: none; }
+}
+@media (max-width: 420px) {
+  .header-actions { width: 100%; justify-content: space-between; margin-left: 0; gap: 8px; }
+  .organization-switcher { flex: 1; }
+  .organization-switcher select { width: 100%; }
+}
