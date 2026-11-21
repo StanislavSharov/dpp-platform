@@ -14,11 +14,11 @@ export function AppRouter() {
         <Route element={<PublicLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/p/:passportId" element={<PublicPassportPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
         </Route>
-        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   )

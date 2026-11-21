@@ -16,7 +16,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const version = ++requestVersion.current;
     const response = await loginRequest(credentials);
 
-    // Ignore a login superseded by logout or a newer login attempt.
     if (version === requestVersion.current) {
       setAuth({ accessToken: response.accessToken, user: response.user });
     }
