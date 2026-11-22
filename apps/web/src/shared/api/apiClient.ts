@@ -15,8 +15,8 @@ export class ApiError extends Error {
 
 export type RequestOptions = Omit<RequestInit, 'method' | 'body'> & {
   auth?: boolean;
-  parseResponse?: (text: string) => unknown;
 };
+export type ApiOptions = RequestOptions & { parseResponse?: (text: string) => unknown };
 export type AuthAdapter = {
   token: () => Promise<string>;
   refresh: (rejectedToken: string) => Promise<string>;
@@ -27,7 +27,7 @@ export type AuthAdapter = {
 export function createApiClient() {
   let authAdapter: AuthAdapter | undefined;
 
-  async function request<T>(method: string, path: string, options: RequestOptions = {}, body?: unknown): Promise<T> {
+  async function request<T>(method: string, path: string, options: ApiOptions = {}, body?: unknown): Promise<T> {
     // Never forward a session credential to a caller-supplied external origin.
     if (!path.startsWith('/api/')) throw new Error('API requests must use a local /api/ path');
     const { auth = true, parseResponse = JSON.parse, ...init } = options;
@@ -89,11 +89,11 @@ export function createApiClient() {
     throw new ApiError(401, 'SESSION_EXPIRED', 'Your session has expired. Please sign in again.');
   }
 
-  const get = <T>(path: string, options?: RequestOptions) => request<T>('GET', path, options);
-  const post = <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('POST', path, options, body);
-  const put = <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('PUT', path, options, body);
-  const patch = <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('PATCH', path, options, body);
-  const del = <T = void>(path: string, options?: RequestOptions) => request<T>('DELETE', path, options);
+  const get = <T>(path: string, options?: ApiOptions) => request<T>('GET', path, options);
+  const post = <T>(path: string, body?: unknown, options?: ApiOptions) => request<T>('POST', path, options, body);
+  const put = <T>(path: string, body?: unknown, options?: ApiOptions) => request<T>('PUT', path, options, body);
+  const patch = <T>(path: string, body?: unknown, options?: ApiOptions) => request<T>('PATCH', path, options, body);
+  const del = <T = void>(path: string, options?: ApiOptions) => request<T>('DELETE', path, options);
   return { get, post, put, patch, update: put, delete: del, setAuthAdapter: (adapter: AuthAdapter) => { authAdapter = adapter; } };
 }
 

@@ -32,7 +32,7 @@ export function ItemDetailPage() {
   const item = query.data;
   return <section className="panel"><div className="panel-heading"><h2>Item {item.serialNumber}</h2><div className="catalog-actions"><button className="secondary-button" disabled={editing} onClick={() => setEditing(true)}>Edit item</button><DeleteAction name={item.serialNumber} remove={signal => catalogApi.deleteItem(organizationId, item.id, signal)} done={() => navigate(`/products/${product.id}/batches/${batch.id}`, { replace: true })} /></div></div>
     {editing ? <ItemForm key={item.id} batchId={batch.id} item={item} cancel={() => setEditing(false)} done={() => setEditing(false)} /> : <Details entries={[
-      ['Serial number', item.serialNumber], ['Batch', <Link to={`/products/${product.id}/batches/${batch.id}`}>{batch.batchNumber}</Link>], ['Item ID', item.id], ['Product ID', item.productId], ['Created', new Date(item.createdAt).toLocaleString()], ['Updated', new Date(item.updatedAt).toLocaleString()],
+      ['Serial number', item.serialNumber], ['Batch', <Link key="batch-link" to={`/products/${product.id}/batches/${batch.id}`}>{batch.batchNumber}</Link>], ['Item ID', item.id], ['Product ID', item.productId], ['Created', new Date(item.createdAt).toLocaleString()], ['Updated', new Date(item.updatedAt).toLocaleString()],
     ]} />}
   </section>;
 }

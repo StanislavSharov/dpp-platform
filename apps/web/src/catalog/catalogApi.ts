@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiClient, ApiError } from '../shared/api/apiClient';
+import type { ApiOptions } from '../shared/api/apiClient';
 import { productSchema, categorySchema, batterySchema, batchSchema, itemSchema, parseBatteryJson } from './catalogTypes';
 import type { ProductCreate, ProductEdit, BatteryEdit, BatchEdit, ItemEdit } from './catalogTypes';
 
@@ -10,7 +11,7 @@ const batteries = '/api/battery-product-data';
 const batches = '/api/product-batches';
 const items = '/api/product-items';
 const options = (signal?: AbortSignal) => ({ signal });
-const batteryOptions = (signal?: AbortSignal) => ({ signal, parseResponse: parseBatteryJson });
+const batteryOptions = (signal?: AbortSignal): ApiOptions => ({ signal, parseResponse: parseBatteryJson });
 function assertParent(actual: string, expected: string) {
   if (actual !== expected) throw new ApiError(404, 'PARENT_MISMATCH', 'This record does not belong to the selected workspace or parent.');
 }
