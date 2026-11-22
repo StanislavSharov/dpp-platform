@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect } from 'react';
 
-export const discardMessage = 'You have unsaved draft changes. Discard them and leave?';
+export const discardMessage = 'You have unsaved workspace changes. Discard them and leave?';
 export type UnsavedGuard = { setDirty: (value: boolean) => void; confirmLeave: () => boolean; markSaved: () => void };
 export const UnsavedContext = createContext<UnsavedGuard | null>(null);
 export function useUnsavedChanges(dirty: boolean) {

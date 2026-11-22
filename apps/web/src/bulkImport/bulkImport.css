@@ -1,0 +1,14 @@
+.bulk-import-workspace .section-body { display: grid; gap: 1rem; }
+.bulk-import-workspace .section-body > :is(p, h2, h3) { margin: 0; }
+.bulk-import-workspace fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.bulk-import-workspace table { width: 100%; }
+.bulk-import-workspace :is(td, th, li, code) { overflow-wrap: anywhere; }
+.bulk-import-workspace td select { min-width: 15rem; width: 100%; }
+.bulk-import-workspace select { padding: .5rem; }
+.bulk-import-workspace .bulk-dropzone { border: 2px dashed #879596; padding: 1rem; background: #f8f9fa; }
+.bulk-import-workspace .bulk-dropzone input { max-width: 100%; }
+.bulk-import-workspace .bulk-ai { border-bottom: 1px solid #d5dbdb; padding-bottom: 1rem; }
+.bulk-import-workspace .bulk-confirm { display: flex; align-items: baseline; gap: .5rem; margin: 1rem 0; }
+.bulk-import-workspace .bulk-confirm input { width: auto; }
+.bulk-import-workspace .catalog-actions { flex-wrap: wrap; gap: 1rem; }
+@media (max-width: 600px) { .bulk-import-workspace .section-body { padding: 1rem; } .bulk-import-workspace .bulk-dropzone { padding: .75rem; } }

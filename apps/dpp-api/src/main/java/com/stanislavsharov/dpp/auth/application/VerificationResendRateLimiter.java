@@ -12,9 +12,9 @@ public class VerificationResendRateLimiter {
     private final LoginRateLimiter hourly;
 
     public VerificationResendRateLimiter(
-            @Value("${security.verification-resend.cooldown:PT30S}") Duration cooldown,
-            @Value("${security.verification-resend.email-limit:10}") int emailLimit,
-            @Value("${security.verification-resend.ip-limit:30}") int ipLimit,
+            @Value("${security.verification-resend.cooldown:PT10S}") Duration cooldown,
+            @Value("${security.verification-resend.email-limit:30}") int emailLimit,
+            @Value("${security.verification-resend.ip-limit:100}") int ipLimit,
             @Value("${security.verification-resend.max-entries:10000}") int maxEntries) {
         this.cooldown = new LoginRateLimiter(1, 1, cooldown, maxEntries);
         this.hourly = new LoginRateLimiter(emailLimit, ipLimit, Duration.ofHours(1), maxEntries);

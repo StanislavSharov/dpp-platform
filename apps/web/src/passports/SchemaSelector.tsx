@@ -11,7 +11,7 @@ export function SchemaMetadata({ value }: { value: PassportSchemaVersion }) {
     ['Schema version', `Version ${value.versionNumber}`], ['Version ID', value.id], ['Created', new Date(value.createdAt).toLocaleString()],
   ]} /><details><summary>View schema definition</summary><pre className="passport-json">{stringifyJson(value.definition, 2)}</pre></details></div>;
 }
-export function SchemaSelector({ categoryId, value, onChange, disabled = false }: { categoryId: string; value: string; onChange: (id: string) => void; disabled?: boolean }) {
+export function SchemaSelector({ categoryId, value, onChange, disabled = false, beforeChange }: { categoryId: string; value: string; onChange: (id: string) => void; disabled?: boolean; beforeChange?: () => boolean }) {
   const { key } = usePassportScope();
   const [schemaId, setSchemaId] = useState('');
   const schemas = useQuery({ queryKey: [...key, 'schemas', categoryId], queryFn: ({ signal }) => passportApi.schemas(categoryId, signal) });
@@ -21,12 +21,12 @@ export function SchemaSelector({ categoryId, value, onChange, disabled = false }
     <QueryMessage pending={schemas.isPending} error={schemas.error} retry={() => { void schemas.refetch(); }} fetching={schemas.isFetching} />
     {schemas.data && !schemas.error && <>
       {!schemas.data.length ? <p>No passport schemas are available for this product category. Contact a system administrator.</p> : <div className="form-field"><label htmlFor="passport-schema">Passport schema</label>
-        <select id="passport-schema" value={schemaId} disabled={disabled} onChange={event => { setSchemaId(event.target.value); onChange(''); }}><option value="">Select a schema</option>{schemas.data.map(schema => <option key={schema.id} value={schema.id}>{schema.name} ({schema.code})</option>)}</select>
+        <select id="passport-schema" value={schemaId} disabled={disabled} onChange={event => { if (beforeChange && !beforeChange()) return; setSchemaId(event.target.value); onChange(''); }}><option value="">Select a schema</option>{schemas.data.map(schema => <option key={schema.id} value={schema.id}>{schema.name} ({schema.code})</option>)}</select>
       </div>}
       {schemaId && <>
         <QueryMessage pending={versions.isPending} error={versions.error} retry={() => { void versions.refetch(); }} fetching={versions.isFetching} />
         {versions.data && !versions.error && <>
-          {!versions.data.length ? <p>This schema has no versions available.</p> : <div className="form-field"><label htmlFor="passport-schema-version">Schema version</label><select id="passport-schema-version" value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="">Select a version</option>{versions.data.map(version => <option key={version.id} value={version.id}>Version {version.versionNumber}</option>)}</select></div>}
+          {!versions.data.length ? <p>This schema has no versions available.</p> : <div className="form-field"><label htmlFor="passport-schema-version">Schema version</label><select id="passport-schema-version" value={value} disabled={disabled} onChange={event => { if (!beforeChange || beforeChange()) onChange(event.target.value); }}><option value="">Select a version</option>{versions.data.map(version => <option key={version.id} value={version.id}>Version {version.versionNumber}</option>)}</select></div>}
           {selected && <SchemaMetadata value={selected} />}
         </>}
       </>}

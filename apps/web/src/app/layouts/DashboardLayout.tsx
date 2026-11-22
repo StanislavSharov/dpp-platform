@@ -21,6 +21,7 @@ export function DashboardLayout() {
           workspace.selectOrganization(event.target.value);
           if (location.pathname === '/products' || location.pathname.startsWith('/products/')) navigate('/products', { replace: true });
           if (location.pathname === '/passports' || location.pathname.startsWith('/passports/')) navigate('/passports', { replace: true });
+          if (location.pathname === '/bulk-imports' || location.pathname.startsWith('/bulk-imports/')) navigate('/bulk-imports', { replace: true });
         }}>
           {!workspace.activeOrganization && <option value="">{workspace.isPending ? 'Loading…' : 'No active organization'}</option>}
           {workspace.organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
@@ -38,6 +39,7 @@ export function DashboardLayout() {
           <NavLink className="dashboard-nav-link" to="/organizations" onClick={() => setNavigationOpen(false)}><ConsoleIcon />Organizations</NavLink>
           <NavLink className="dashboard-nav-link" to="/products" onClick={() => setNavigationOpen(false)}><ConsoleIcon />Products</NavLink>
           <NavLink className="dashboard-nav-link" to="/passports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Passports</NavLink>
+          <NavLink className="dashboard-nav-link" to="/bulk-imports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Bulk import</NavLink>
         </nav>
         <div className="sidebar-note">DPP Console<span>{workspace.activeOrganization?.name ?? 'Organization workspace'}</span></div>
       </aside>
