@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { useEffect } from 'react';
 import { useAuth } from '../../../auth/hooks/useAuth';
 import { ErrorNotice } from '../../shared/Feedback';
 import { useRetryDelay } from '../../shared/useRetryDelay';
@@ -28,6 +29,8 @@ export function SessionStatus() {
 
 export function ProtectedRoute() {
   const auth = useAuth();
+  const { status, restore } = auth;
+  useEffect(() => { if (status === 'loading') void restore(); }, [status, restore]);
   const location = useLocation();
   if (auth.status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   if (!auth.isAuthenticated) return <div className="application-shell"><ConsoleHeader /><SessionStatus /><ConsoleFooter /></div>;
@@ -36,6 +39,8 @@ export function ProtectedRoute() {
 
 export function GuestRoute() {
   const auth = useAuth();
+  const { status, restore } = auth;
+  useEffect(() => { if (status === 'loading') void restore(); }, [status, restore]);
   if (auth.isAuthenticated) return <Navigate to="/dashboard" replace />;
   if (auth.status !== 'anonymous') return <SessionStatus />;
   return <Outlet />;

@@ -18,7 +18,8 @@ export function AuthProvider({ children, session = authSession }: { children: Re
         userId = nextId;
       }
     });
-    void session.restore();
+    // Public passport visits must not initiate refresh or require an account.
+    if (!window.location.pathname.startsWith('/p/')) void session.restore();
     return unsubscribe;
   }, [queryClient, session]);
   return <AuthContext.Provider value={{

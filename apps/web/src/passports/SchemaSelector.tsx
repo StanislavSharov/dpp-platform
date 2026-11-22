@@ -4,11 +4,12 @@ import { Details, QueryMessage } from '../catalog/CatalogUI';
 import { passportApi } from './passportApi';
 import { usePassportScope } from './usePassports';
 import type { PassportSchemaVersion } from './passportTypes';
+import { stringifyJson } from '../shared/json';
 
 export function SchemaMetadata({ value }: { value: PassportSchemaVersion }) {
   return <div className="schema-metadata"><Details entries={[
     ['Schema version', `Version ${value.versionNumber}`], ['Version ID', value.id], ['Created', new Date(value.createdAt).toLocaleString()],
-  ]} /><details><summary>View schema definition</summary><pre className="passport-json">{JSON.stringify(value.definition, null, 2)}</pre></details></div>;
+  ]} /><details><summary>View schema definition</summary><pre className="passport-json">{stringifyJson(value.definition, 2)}</pre></details></div>;
 }
 export function SchemaSelector({ categoryId, value, onChange, disabled = false }: { categoryId: string; value: string; onChange: (id: string) => void; disabled?: boolean }) {
   const { key } = usePassportScope();

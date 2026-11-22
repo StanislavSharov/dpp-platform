@@ -16,7 +16,7 @@ export class ApiError extends Error {
 export type RequestOptions = Omit<RequestInit, 'method' | 'body'> & {
   auth?: boolean;
 };
-export type ApiOptions = RequestOptions & { parseResponse?: (text: string) => unknown };
+export type ApiOptions = RequestOptions & { parseResponse?: (text: string) => unknown; serializeBody?: (value: unknown) => string; responseType?: 'json' | 'blob' };
 export type AuthAdapter = {
   token: () => Promise<string>;
   refresh: (rejectedToken: string) => Promise<string>;
@@ -30,7 +30,7 @@ export function createApiClient() {
   async function request<T>(method: string, path: string, options: ApiOptions = {}, body?: unknown): Promise<T> {
     // Never forward a session credential to a caller-supplied external origin.
     if (!path.startsWith('/api/')) throw new Error('API requests must use a local /api/ path');
-    const { auth = true, parseResponse = JSON.parse, ...init } = options;
+    const { auth = true, parseResponse = JSON.parse, serializeBody = JSON.stringify, responseType = 'json', ...init } = options;
     const revision = authAdapter?.revision();
     const assertCurrent = () => {
       init.signal?.throwIfAborted();
@@ -40,7 +40,7 @@ export function createApiClient() {
     assertCurrent();
     for (let attempt = 0; attempt < 2; attempt++) {
       const headers = new Headers(init.headers);
-      headers.set('Accept', 'application/json');
+      headers.set('Accept', responseType === 'blob' ? 'image/png' : 'application/json');
       if (token) headers.set('Authorization', `Bearer ${token}`);
       else headers.delete('Authorization');
       let requestBody: BodyInit | undefined;
@@ -48,21 +48,24 @@ export function createApiClient() {
         requestBody = body;
         headers.delete('Content-Type');
       } else if (body !== undefined) {
-        requestBody = JSON.stringify(body);
+        requestBody = serializeBody(body);
         headers.set('Content-Type', 'application/json');
       }
       let response: Response;
       let text: string;
+      let blob: Blob | undefined;
       try {
         const timeout = AbortSignal.timeout(20000);
         const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-        response = await fetch(path, { ...init, method, headers, body: requestBody, credentials: 'include', signal });
-        text = await response.text();
+        response = await fetch(path, { ...init, method, headers, body: requestBody, credentials: init.credentials ?? 'include', signal });
+        if (response.ok && responseType === 'blob') { blob = await response.blob(); text = ''; }
+        else text = await response.text();
       } catch (error) {
         if (init.signal?.aborted) throw error;
         throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server. Check your connection and try again.');
       }
       assertCurrent();
+      if (blob) return blob as T;
       if (response.status === 401 && auth && authAdapter && token) {
         if (attempt === 0) {
           token = await authAdapter.refresh(token);

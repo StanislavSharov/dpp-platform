@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Outlet, useNavigate, useParams } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { catalogApi } from '../catalog/catalogApi';
 import type { Product } from '../catalog/catalogTypes';
@@ -16,6 +16,7 @@ import { MAX_DRAFTS } from './passportTypes';
 import { CreateDraftForm } from './DraftForms';
 import { usePassportContext } from './passportRouteContext';
 import type { PassportContext } from './passportRouteContext';
+import { PassportSharing } from './PassportSharing';
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
 export function StatusBadge({ status }: { status: string }) { return <span className={`passport-status status-${status.toLowerCase()}`}>{status}</span>; }
@@ -82,6 +83,7 @@ export function PassportLayout() {
 export function PassportDetailsPage() {
   const { passport, product } = usePassportContext(); const { organizationId, key } = usePassportScope();
   const drafts = useDrafts(passport.id); const [creating, setCreating] = useState(false); const navigate = useNavigate();
+  const location = useLocation();
   const full = (drafts.data?.length ?? 0) >= MAX_DRAFTS;
   const canDelete = passport.status === 'DRAFT' && passport.publishedData === null && drafts.isSuccess && !drafts.data.length;
   return <>
@@ -90,6 +92,8 @@ export function PassportDetailsPage() {
         ['Passport ID', passport.id], ['Product', <Link key="product" to={`/products/${product.id}`}>{product.name}</Link>], ['Status', <StatusBadge key="status" status={passport.status} />], ['Revision', passport.version], ['Created', new Date(passport.createdAt).toLocaleString()], ['Updated', new Date(passport.updatedAt).toLocaleString()],
       ]} />{!canDelete && <p className="section-body">Only a DRAFT passport with no published data and no drafts can be deleted.</p>}
     </section>
+    {location.state?.published && passport.status === 'PUBLISHED' && <p role="status">Passport published successfully. The published draft has been removed.</p>}
+    <PassportSharing passport={passport} />
     <div className="catalog-toolbar"><h2>Drafts ({drafts.data?.length ?? 0}/{MAX_DRAFTS})</h2><button className="secondary-button" disabled={creating || full || !drafts.isSuccess} onClick={() => setCreating(true)}>Create draft</button></div>
     {full && <p role="status">This passport has reached the limit of {MAX_DRAFTS} drafts. Delete an unneeded draft before creating another.</p>}
     {creating && <section className="panel"><CreateDraftForm passportId={passport.id} categoryId={product.categoryId} cancel={() => setCreating(false)} /></section>}
