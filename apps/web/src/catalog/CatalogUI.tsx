@@ -3,7 +3,9 @@ import type { ReactNode, InputHTMLAttributes } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import { ErrorNotice } from '../shared/Feedback';
 import { useRetryDelay } from '../shared/useRetryDelay';
-import { useCatalogMutation } from './useCatalog';
+import { useCatalogScope } from './useCatalog';
+import { useScopedMutation } from '../shared/useScopedMutation';
+import type { QueryKey } from '@tanstack/react-query';
 
 export function QueryMessage({ pending, error, retry, fetching = false }: { pending: boolean; error: unknown; retry: () => void; fetching?: boolean }) {
   const delay = useRetryDelay(error);
@@ -34,11 +36,13 @@ export function Details({ entries }: { entries: [string, ReactNode][] }) {
   return <dl className="detail-list catalog-details">{entries.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value ?? '—'}</dd></div>)}</dl>;
 }
 
-function DeleteDialog({ name, remove, done, close }: { name: string; remove: (signal: AbortSignal) => Promise<void>; done: () => void; close: () => void }) {
+type DeleteProps = { name: string; remove: (signal: AbortSignal) => Promise<void>; done?: () => void; queryKey?: QueryKey; permissionNotice?: string };
+function DeleteDialog({ name, remove, done, close, queryKey, permissionNotice }: DeleteProps & { done: () => void; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [confirmation, setConfirmation] = useState('');
-  const mutation = useCatalogMutation<void, void>((_, signal) => remove(signal), () => { close(); done(); });
+  const catalog = useCatalogScope();
+  const mutation = useScopedMutation<void, void>(queryKey ?? catalog.key, (_, signal) => remove(signal), () => { close(); done(); });
   const delay = useRetryDelay(mutation.error);
   useEffect(() => {
     const element = dialog.current;
@@ -47,7 +51,7 @@ function DeleteDialog({ name, remove, done, close }: { name: string; remove: (si
   }, []);
   return <dialog ref={dialog} className="catalog-dialog" aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); if (!mutation.isPending) close(); }}>
     <h2 id={`${id}-title`}>Delete {name}?</h2>
-    <p>This cannot be undone. Related records may prevent deletion. Only an organization owner or admin can delete records.</p>
+    <p>This cannot be undone. Related records may prevent deletion. {permissionNotice ?? 'Only an organization owner or admin can delete records.'}</p>
     <form onSubmit={event => {
       event.preventDefault();
       if (confirmation !== name || mutation.isPending || delay > 0) return;
@@ -62,8 +66,8 @@ function DeleteDialog({ name, remove, done, close }: { name: string; remove: (si
   </dialog>;
 }
 
-export function DeleteAction({ name, remove, done = () => undefined }: { name: string; remove: (signal: AbortSignal) => Promise<void>; done?: () => void }) {
+export function DeleteAction({ name, remove, done = () => undefined, queryKey, permissionNotice }: DeleteProps) {
   const [open, setOpen] = useState(false);
   return <><button className="danger-button" onClick={() => setOpen(true)}>Delete</button>
-    {open && <DeleteDialog name={name} remove={remove} done={done} close={() => setOpen(false)} />}</>;
+    {open && <DeleteDialog name={name} remove={remove} done={done} queryKey={queryKey} permissionNotice={permissionNotice} close={() => setOpen(false)} />}</>;
 }

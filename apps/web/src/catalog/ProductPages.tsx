@@ -51,7 +51,7 @@ export function ProductLayout() {
   return <>
     <p className="breadcrumb"><Link to="/products">Products</Link> / {query.data.identifier}</p>
     <div className="page-heading"><h1>{query.data.name}</h1><p>{category?.name ?? query.data.categoryId}</p></div>
-    <nav className="catalog-tabs" aria-label="Product navigation"><NavLink to={`/products/${productId}`} end>Details</NavLink><NavLink to={`/products/${productId}/battery`}>Battery data</NavLink><NavLink to={`/products/${productId}/batches`}>Batches</NavLink></nav>
+    <nav className="catalog-tabs" aria-label="Product navigation"><NavLink to={`/products/${productId}`} end>Details</NavLink><NavLink to={`/products/${productId}/battery`}>Battery data</NavLink><NavLink to={`/products/${productId}/batches`}>Batches</NavLink><NavLink to={`/products/${productId}/passport`}>Passport</NavLink></nav>
     <Outlet key={productId} context={{ product: query.data, category, categoryError: categories.error, categoriesPending: categories.isPending, retryCategories: () => { void categories.refetch(); } }} />
   </>;
 }
