@@ -13,6 +13,7 @@ import { CsvPreview } from './CsvPreview';
 import { MappingForm } from './MappingForm';
 import { fileProblem } from './bulkImportTypes';
 import { useBulkScope, useCsvPreview, useImportJob } from './useBulkImport';
+import { usePermissions } from '../access/access';
 
 export function BulkImportGate() {
   const workspace = useOrganization();
@@ -27,6 +28,7 @@ function JobLookup() {
 }
 
 export function BulkImportPage() {
+  const { canEdit } = usePermissions();
   const [selection, setSelection] = useState<{ file: File; id: string } | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const { markSaved } = useUnsavedChanges(!!selection);
   const choose = (files: File[]) => {
@@ -36,6 +38,7 @@ export function BulkImportPage() {
     if (selection && !window.confirm('Replacing the file clears the preview, schema selection and mapping. Continue?')) return;
     setError(''); setSelection({ file: files[0], id: crypto.randomUUID() });
   };
+  if (!canEdit) return <><h1>Import job status</h1><p>Your role permits reading existing job status. Starting an import requires OWNER, ADMIN or EDITOR.</p><JobLookup /></>;
   return <><div className="page-heading"><h1>Bulk CSV import</h1><p>Upload, inspect, map and import products into the active organization.</p></div>
     <section className="panel section-body"><h2>1. Select CSV file</h2><div className="bulk-dropzone" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(Array.from(event.dataTransfer.files)); }}><div className="form-field"><label htmlFor="csv-file">Choose a UTF-8 CSV file or drop it here</label><input id="csv-file" type="file" accept=".csv,text/csv" disabled={busy} onChange={event => { choose(Array.from(event.target.files ?? [])); event.target.value = ''; }} /></div></div>{error && <p role="alert">{error}</p>}{selection && <p>Selected file: <strong>{selection.file.name}</strong> ({selection.file.size.toLocaleString()} bytes)</p>}{busy && <p role="status">Submitting. Leaving this page does not cancel a job already accepted by the server.</p>}</section>
     {selection && <UploadWorkflow key={selection.id} file={selection.file} selectionId={selection.id} busy={busy} setBusy={setBusy} markSaved={markSaved} />}

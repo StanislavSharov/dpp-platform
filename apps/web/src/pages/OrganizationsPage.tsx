@@ -8,6 +8,7 @@ import { organizationApi, organizationKeys } from '../organizations/organization
 import { organizationSchema } from '../shared/forms/schemas';
 import { ErrorNotice } from '../shared/Feedback';
 import { useRetryDelay } from '../shared/useRetryDelay';
+import { accessKey } from '../access/access';
 
 export function OrganizationsPage() {
   const { user } = useAuth();
@@ -23,6 +24,7 @@ export function OrganizationsPage() {
       queryClient.setQueryData(organizationKeys.list(userId), (old: Awaited<ReturnType<typeof organizationApi.list>> = []) =>
         [...old.filter(org => org.id !== organization.id), organization]);
       await queryClient.invalidateQueries({ queryKey: organizationKeys.list(userId) });
+      await queryClient.invalidateQueries({ queryKey: accessKey(userId) });
     },
   });
   const delay = useRetryDelay(mutation.error);

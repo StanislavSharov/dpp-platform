@@ -73,6 +73,13 @@ public class Membership {
         return role;
     }
 
+    public void changeRole(MembershipRole role) {
+        if (this.role == MembershipRole.OWNER || role == MembershipRole.OWNER) {
+            throw new IllegalArgumentException("Ownership cannot be changed through membership CRUD");
+        }
+        this.role = Objects.requireNonNull(role);
+    }
+
     public long getVersion() {
         return version;
     }

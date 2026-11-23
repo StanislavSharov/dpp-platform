@@ -17,6 +17,7 @@ import { changedNumbers, isObject, jsonObject, parseJson, stringifyJson } from '
 import { DynamicForm } from './DynamicForm';
 import type { DraftValidationResult, ValidationError } from './passportTypes';
 import { PublishDialog } from './PublishDialog';
+import { usePermissions } from '../access/access';
 
 const valuesFor = (draft: PassportDraft) => ({ title: draft.title, json: stringifyJson(draft.data, 2) });
 function EditorFields({ form, disabled, schemaVersionId, errors = [], pendingNumber = false, onPendingChange }: { form: UseFormReturn<DraftEditorValues>; disabled: boolean; schemaVersionId?: string; errors?: ValidationError[]; pendingNumber?: boolean; onPendingChange?: (pending: boolean) => void }) {
@@ -65,6 +66,7 @@ export function CreateDraftForm({ passportId, categoryId, cancel }: { passportId
   </form>;
 }
 export function EditDraftForm({ draft }: { draft: PassportDraft }) {
+  const { canManage } = usePermissions();
   const { organizationId, key } = usePassportScope();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -141,8 +143,8 @@ export function EditDraftForm({ draft }: { draft: PassportDraft }) {
       if (guard.confirmDiscard()) { form.reset(valuesFor(baseline)); setSaved(false); setEditorRevision(value => value + 1); setPendingNumber(false); }
     }} />
     <div className="catalog-actions draft-lifecycle"><button type="button" className="secondary-button" disabled={busy || dirty || conflict || delay > 0} onClick={() => { mutation.reset(); publish.reset(); validate.mutate(); }}>{validate.isPending ? 'Validating…' : 'Validate saved draft'}</button>
-      {baseline.status === 'VALIDATED' && <button type="button" className="primary-button" disabled={busy || dirty || conflict || delay > 0} onClick={() => setPublishing(true)}>Publish draft</button>}
+      {canManage && baseline.status === 'VALIDATED' && <button type="button" className="primary-button" disabled={busy || dirty || conflict || delay > 0} onClick={() => setPublishing(true)}>Publish draft</button>}
     </div>
-    {publishing && <PublishDialog title={baseline.title} pending={publish.isPending} error={publish.error} disabled={dirty || conflict || delay > 0 || baseline.status !== 'VALIDATED'} close={() => setPublishing(false)} confirm={() => { if (!dirty && !busy && !conflict && !delay && baseline.status === 'VALIDATED') publish.mutate(); }} />}
+    {canManage && publishing && <PublishDialog title={baseline.title} pending={publish.isPending} error={publish.error} disabled={dirty || conflict || delay > 0 || baseline.status !== 'VALIDATED'} close={() => setPublishing(false)} confirm={() => { if (!dirty && !busy && !conflict && !delay && baseline.status === 'VALIDATED') publish.mutate(); }} />}
   </form>;
 }

@@ -54,4 +54,34 @@ public class MembershipController {
     return ResponseEntity.ok(membershipMapper.toResponseList(memberShipService.findAllByOrganizationId(organizationId)));
     }
 
+
+    public record AddByEmailRequest(
+        @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Email
+        @jakarta.validation.constraints.Size(max = 254) String email,
+        @jakarta.validation.constraints.NotNull MembershipRole role) {}
+    public record ChangeRoleRequest(@jakarta.validation.constraints.NotNull MembershipRole role,
+        @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.PositiveOrZero Long expectedVersion) {}
+
+    @GetMapping("/organization/{organizationId}/me")
+    public MembershipResponse current(@PathVariable UUID organizationId) {
+        return membershipMapper.toResponse(memberShipService.current(organizationId));
+    }
+    @PostMapping("/organization/{organizationId}/by-email")
+    public ResponseEntity<MembershipResponse> addByEmail(@PathVariable UUID organizationId,
+            @Valid @RequestBody AddByEmailRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(membershipMapper.toResponse(
+                memberShipService.addByEmail(organizationId, request.email(), request.role())));
+    }
+    @PutMapping("/organization/{organizationId}/{membershipId}")
+    public MembershipResponse changeRole(@PathVariable UUID organizationId, @PathVariable UUID membershipId,
+            @Valid @RequestBody ChangeRoleRequest request) {
+        return membershipMapper.toResponse(memberShipService.changeRole(
+                organizationId, membershipId, request.role(), request.expectedVersion()));
+    }
+    @DeleteMapping("/organization/{organizationId}/{membershipId}")
+    public ResponseEntity<Void> remove(@PathVariable UUID organizationId, @PathVariable UUID membershipId,
+            @RequestParam @jakarta.validation.constraints.PositiveOrZero long expectedVersion) {
+        memberShipService.remove(organizationId, membershipId, expectedVersion);
+        return ResponseEntity.noContent().build();
+    }
 }

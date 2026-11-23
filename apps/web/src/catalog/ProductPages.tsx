@@ -1,3 +1,4 @@
+import { usePermissions } from '../access/access';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -9,6 +10,7 @@ import { CreateProductForm, EditProductForm } from './CatalogForms';
 import { DeleteAction, Details, QueryMessage } from './CatalogUI';
 
 export function CatalogGate() {
+
   const workspace = useOrganization();
   if (workspace.isPending || workspace.error) return <QueryMessage pending={workspace.isPending} error={workspace.error} retry={workspace.reload} fetching={workspace.isFetching} />;
   if (!workspace.activeOrganization) return <><h1>Product catalog</h1><p>Select or create an organization to open its product catalog.</p><Link to="/organizations">Open organizations</Link></>;
@@ -20,6 +22,7 @@ export function CatalogGate() {
 }
 
 export function ProductListPage() {
+  const { canEdit } = usePermissions();
   const { organizationId, key } = useCatalogScope();
   const query = useQuery({ queryKey: [...key, 'products'], queryFn: ({ signal }) => catalogApi.products(organizationId, signal) });
   const categories = useCategories();
@@ -27,8 +30,8 @@ export function ProductListPage() {
   const navigate = useNavigate();
   return <>
     <div className="page-heading"><h1>Product catalog</h1><p>Products belonging to the active organization.</p></div>
-    <div className="catalog-toolbar"><button className="secondary-button" onClick={() => setCreating(true)} disabled={creating}>Create product</button><button className="secondary-button" onClick={() => { void query.refetch(); }} disabled={query.isFetching || !!query.error}>Refresh</button></div>
-    {creating && <section className="panel section-body"><QueryMessage pending={categories.isPending} error={categories.error} retry={() => { void categories.refetch(); }} fetching={categories.isFetching} />
+    <div className="catalog-toolbar">{canEdit && <button className="secondary-button" onClick={() => setCreating(true)} disabled={creating}>Create product</button>}<button className="secondary-button" onClick={() => { void query.refetch(); }} disabled={query.isFetching || !!query.error}>Refresh</button></div>
+    {canEdit && creating && <section className="panel section-body"><QueryMessage pending={categories.isPending} error={categories.error} retry={() => { void categories.refetch(); }} fetching={categories.isFetching} />
       {!categories.isPending && !categories.error && <CreateProductForm categories={categories.data ?? []} cancel={() => setCreating(false)} done={product => navigate(`/products/${product.id}`)} />}
       {(categories.isPending || categories.error) && <button className="secondary-button" onClick={() => setCreating(false)}>Cancel</button>}
     </section>}
@@ -42,6 +45,7 @@ export function ProductListPage() {
 }
 
 export function ProductLayout() {
+
   const { productId = '' } = useParams();
   const { organizationId, key } = useCatalogScope();
   const query = useQuery({ queryKey: [...key, 'product', productId], queryFn: ({ signal }) => catalogApi.product(organizationId, productId, signal) });
@@ -57,12 +61,13 @@ export function ProductLayout() {
 }
 
 export function ProductOverviewPage() {
+  const { canEdit, canManage } = usePermissions();
   const { product, category } = useProduct();
   const { organizationId } = useCatalogScope();
   const [editing, setEditing] = useState(false);
   const navigate = useNavigate();
-  return <section className="panel"><div className="panel-heading"><h2>Product details</h2><div className="catalog-actions"><button className="secondary-button" disabled={editing} onClick={() => setEditing(true)}>Edit product</button><DeleteAction name={product.name} remove={signal => catalogApi.deleteProduct(organizationId, product.id, signal)} done={() => navigate('/products', { replace: true })} /></div></div>
-    {editing ? <EditProductForm product={product} cancel={() => setEditing(false)} /> : <Details entries={[
+  return <section className="panel"><div className="panel-heading"><h2>Product details</h2><div className="catalog-actions">{canEdit && <button className="secondary-button" disabled={editing} onClick={() => setEditing(true)}>Edit product</button>}{canManage && <DeleteAction name={product.name} remove={signal => catalogApi.deleteProduct(organizationId, product.id, signal)} done={() => navigate('/products', { replace: true })} />}</div></div>
+    {canEdit && editing ? <EditProductForm product={product} cancel={() => setEditing(false)} /> : <Details entries={[
       ['Identifier', product.identifier], ['Category', category ? `${category.name} (${category.code})` : product.categoryId], ['Description', product.description || '—'], ['Product ID', product.id], ['Created', new Date(product.createdAt).toLocaleString()], ['Updated', new Date(product.updatedAt).toLocaleString()],
     ]} />}
   </section>;

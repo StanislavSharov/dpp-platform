@@ -19,6 +19,9 @@ import { PassportGate, PassportListPage, PassportLayout, PassportDetailsPage, Pr
 import { DraftPage } from '../../passports/DraftPage';
 import { UnsavedChangesProvider } from '../../shared/UnsavedChanges';
 import { BulkImportGate, BulkImportPage, ImportJobPage } from '../../bulkImport/BulkImportPages';
+import { TeamPage } from '../../access/TeamPage';
+import { OrganizationSettingsPage } from '../../access/OrganizationSettingsPage';
+import { SystemAdminPage } from '../../access/SystemAdminPage';
 
 function Workspace() {
   const { user } = useAuth();
@@ -42,6 +45,9 @@ export function AppRoutes() {
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/organizations" element={<OrganizationsPage />} />
+          <Route path="/team" element={<TeamPage />} />
+          <Route path="/organization-settings" element={<OrganizationSettingsPage />} />
+          <Route path="/system-admin" element={<SystemAdminPage />} />
           <Route path="/bulk-imports" element={<BulkImportGate />}>
             <Route index element={<BulkImportPage />} />
             <Route path="jobs/:jobId" element={<ImportJobPage />} />

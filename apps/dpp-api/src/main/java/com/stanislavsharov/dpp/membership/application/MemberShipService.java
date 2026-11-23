@@ -39,7 +39,7 @@ public class MemberShipService {
         requireId(userId, "userId");
         requireId(organizationId, "organizationId");
         User user = userRepository.findById(userId).orElseThrow(()-> new UserNotFoundException(userId));
-        Organization organization = organizationRepository.findById(organizationId).orElseThrow(()-> new OrganizationNotFoundException(organizationId));
+        Organization organization = lockAndAuthorize(organizationId, role);
 
         if(membershipRepository.existsByUser_IdAndOrganization_Id(userId, organizationId)){
             throw new MembershipAlreadyExistsException(userId, organizationId);
@@ -77,12 +77,78 @@ public class MemberShipService {
     ) {
         requireId(userId, "userId");
         requireId(organizationId, "organizationId");
+        if (!userId.equals(com.stanislavsharov.dpp.common.security.CurrentUser.id()))
+            throw new org.springframework.security.access.AccessDeniedException("Only your own membership may be read here");
         return membershipRepository
                 .findByUser_IdAndOrganization_Id(userId, organizationId)
                 .orElseThrow(() -> new MembershipNotFoundException());
     }
 
+    
 
 
 
+
+
+    @Transactional(readOnly = true)
+    public Membership current(UUID organizationId) {
+        return findByUserAndOrganizationId(com.stanislavsharov.dpp.common.security.CurrentUser.id(), organizationId);
+    }
+
+    // Serialize membership changes per organization, then re-read the actor's database role.
+    // This also orders mutations against organization deletion and concurrent actor demotion.
+    private Organization lockAndAuthorize(UUID organizationId, MembershipRole targetRole) {
+        requireId(organizationId, "organizationId");
+        var organization = organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+        var actor = membershipRepository.findByUser_IdAndOrganization_Id(
+                com.stanislavsharov.dpp.common.security.CurrentUser.id(), organizationId)
+                .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("Membership required"));
+        if (!mayManage(actor.getRole(), targetRole))
+            throw new org.springframework.security.access.AccessDeniedException("Role cannot manage this membership");
+        return organization;
+    }
+
+    static boolean mayManage(MembershipRole actor, MembershipRole target) {
+        return target != null && target != MembershipRole.OWNER &&
+                (actor == MembershipRole.OWNER || (actor == MembershipRole.ADMIN &&
+                (target == MembershipRole.EDITOR || target == MembershipRole.VIEWER)));
+    }
+
+    @Transactional
+    public Membership addByEmail(UUID organizationId, String email, MembershipRole role) {
+        var organization = lockAndAuthorize(organizationId, role);
+        var user = userRepository.findByEmail(email.strip().toLowerCase(java.util.Locale.ROOT))
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "No registered account with this email"));
+        if (membershipRepository.existsByUser_IdAndOrganization_Id(user.getId(), organizationId))
+            throw new MembershipAlreadyExistsException(user.getId(), organizationId);
+        return membershipRepository.saveAndFlush(new Membership(user, organization, role));
+    }
+
+    private Membership target(UUID organizationId, UUID membershipId, long expectedVersion) {
+        var member = membershipRepository.findById(membershipId)
+                .filter(m -> m.getOrganization().getId().equals(organizationId))
+                .orElseThrow(MembershipNotFoundException::new);
+        lockAndAuthorize(organizationId, member.getRole());
+        if (member.getVersion() != expectedVersion)
+            throw new org.springframework.dao.OptimisticLockingFailureException("Membership changed; reload the team");
+        return member;
+    }
+
+    @Transactional
+    public Membership changeRole(UUID organizationId, UUID membershipId, MembershipRole role, long expectedVersion) {
+        lockAndAuthorize(organizationId, role);
+        var member = target(organizationId, membershipId, expectedVersion);
+        member.changeRole(role);
+        return membershipRepository.saveAndFlush(member);
+    }
+
+    @Transactional
+    public void remove(UUID organizationId, UUID membershipId, long expectedVersion) {
+        lockAndAuthorize(organizationId, MembershipRole.VIEWER);
+        var member = target(organizationId, membershipId, expectedVersion);
+        membershipRepository.delete(member);
+        membershipRepository.flush();
+    }
 }

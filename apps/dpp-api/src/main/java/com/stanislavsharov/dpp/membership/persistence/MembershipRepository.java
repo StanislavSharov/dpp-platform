@@ -24,6 +24,9 @@ public interface MembershipRepository extends JpaRepository <Membership, UUID> {
             UUID organizationId
     );
 
+    List<Membership> findAllByUser_Id(UUID userId);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"user", "organization"})
     List<Membership> findAllByOrganization_Id(
             UUID organizationId
     );

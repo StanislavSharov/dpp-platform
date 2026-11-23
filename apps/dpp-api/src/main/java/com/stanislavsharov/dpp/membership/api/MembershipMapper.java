@@ -23,7 +23,7 @@ public class MembershipMapper {
                 membership.getOrganization().getId(),
                 membership.getRole(),
                 membership.getCreatedAt(),
-                membership.getUpdatedAt());
+                membership.getUpdatedAt(), membership.getUser().getEmail(), membership.getVersion());
 
     }
     public List<MembershipResponse> toResponseList(

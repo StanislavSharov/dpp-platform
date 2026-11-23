@@ -79,6 +79,8 @@ export function createApiClient() {
         if (response.ok) throw new ApiError(502, 'INVALID_RESPONSE', 'The server returned an invalid response.');
       }
       if (!response.ok) {
+        if (auth && response.status === 403 && path !== '/api/me/access-context')
+          window.dispatchEvent(new Event('access-invalidated'));
         const details = data && typeof data === 'object' ? data as Record<string, unknown> : {};
         const retry = response.headers.get('Retry-After');
         const seconds = retry === null ? null : /^\d+$/.test(retry) ? Number(retry) : Math.max(0, Math.ceil((Date.parse(retry) - Date.now()) / 1000));

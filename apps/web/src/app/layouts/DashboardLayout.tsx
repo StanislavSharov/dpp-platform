@@ -4,6 +4,8 @@ import { ConsoleFooter, ConsoleHeader, ConsoleIcon } from '../../shared/ConsoleC
 import { useAuth } from '../../../auth/hooks/useAuth';
 import { useOrganization } from '../../organizations/useOrganization';
 import { useConfirmLeave } from '../../shared/unsavedChangesContext';
+import { useAccess, usePermissions } from '../../access/access';
+import { QueryMessage } from '../../catalog/CatalogUI';
 
 export function DashboardLayout() {
   const [navigationOpen, setNavigationOpen] = useState(false);
@@ -12,6 +14,8 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const confirmLeave = useConfirmLeave();
+  const access = useAccess();
+  const { role, canManage, canRead } = usePermissions();
   return <div className="application-shell dashboard-shell">
     <a className="skip-link" href="#main-content">Skip to content</a>
     <ConsoleHeader>
@@ -28,6 +32,7 @@ export function DashboardLayout() {
         </select>
       </label>
       <span className="account-label">{user?.email}</span>
+      {role && <span className="status-label">{role}</span>}
       <button className="header-button" onClick={() => { if (confirmLeave()) void logout().catch(() => undefined); }}>Sign out</button>
       <button className="navigation-toggle" type="button" aria-label="Toggle navigation" aria-expanded={navigationOpen} aria-controls="workspace-navigation" onClick={() => setNavigationOpen(!navigationOpen)}><ConsoleIcon kind="menu" /></button>
     </ConsoleHeader>
@@ -37,13 +42,19 @@ export function DashboardLayout() {
         <nav aria-label="Dashboard navigation">
           <NavLink className="dashboard-nav-link" to="/dashboard" end onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="home" />Overview</NavLink>
           <NavLink className="dashboard-nav-link" to="/organizations" onClick={() => setNavigationOpen(false)}><ConsoleIcon />Organizations</NavLink>
-          <NavLink className="dashboard-nav-link" to="/products" onClick={() => setNavigationOpen(false)}><ConsoleIcon />Products</NavLink>
+          {canRead && <><NavLink className="dashboard-nav-link" to="/products" onClick={() => setNavigationOpen(false)}><ConsoleIcon />Products</NavLink>
           <NavLink className="dashboard-nav-link" to="/passports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Passports</NavLink>
-          <NavLink className="dashboard-nav-link" to="/bulk-imports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Bulk import</NavLink>
+          <NavLink className="dashboard-nav-link" to="/bulk-imports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Bulk import</NavLink></>}
+          {canManage && <><NavLink className="dashboard-nav-link" to="/team" onClick={() => setNavigationOpen(false)}>Team</NavLink><NavLink className="dashboard-nav-link" to="/organization-settings" onClick={() => setNavigationOpen(false)}>Organization settings</NavLink></>}
         </nav>
+        {access.data?.systemAdmin && !access.pending && !access.error && <><p className="nav-caption">Global administration</p><nav aria-label="System navigation"><NavLink className="dashboard-nav-link" to="/system-admin" onClick={() => setNavigationOpen(false)}>System Admin</NavLink></nav></>}
         <div className="sidebar-note">DPP Console<span>{workspace.activeOrganization?.name ?? 'Organization workspace'}</span></div>
       </aside>
-      <main id="main-content" className="dashboard-content" tabIndex={-1}><Outlet /></main>
+      <main id="main-content" className="dashboard-content" tabIndex={-1}>{access.pending || access.error
+        ? <QueryMessage pending={access.pending} error={access.error} retry={access.refresh} />
+        : <div key={location.pathname.startsWith('/system-admin') ? `global-${access.data?.systemAdmin}` : `${workspace.activeOrganization?.id}-${role}`}>
+          {role === 'VIEWER' && !location.pathname.startsWith('/system-admin') && <p className="catalog-permissions">VIEWER · Read-only organization access. Contact an owner or admin to request changes.</p>}<Outlet />
+        </div>}</main>
     </div>
     <ConsoleFooter />
   </div>;
