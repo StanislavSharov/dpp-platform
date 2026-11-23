@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { DeleteAction, QueryMessage } from '../catalog/CatalogUI';
 import { useClearUnsavedChanges } from '../shared/unsavedChangesContext';
@@ -14,14 +15,14 @@ export function DraftPage() {
   const { canEdit } = usePermissions();
   const { passport } = usePassportContext(); const { draftId = '' } = useParams();
   const query = useDraft(passport.id, draftId); const { organizationId, key } = usePassportScope();
-  const navigate = useNavigate(); const clearUnsaved = useClearUnsavedChanges();
+  const navigate = useNavigate(); const [editorId] = useState(() => Symbol('draft')); const clearUnsaved = useClearUnsavedChanges(editorId);
   return <>
     <p className="breadcrumb"><Link to={`/passports/${passport.id}`}>Back to drafts</Link></p>
     <QueryMessage pending={query.isPending} error={query.error} retry={() => { void query.refetch(); }} fetching={query.isFetching} />
     {query.data && <div key={draftId}>
       <section className="panel"><div className="panel-heading"><h2>{query.data.title}</h2><StatusBadge status={query.data.status} />
         {canEdit && <DeleteAction name={query.data.title} queryKey={key} permissionNotice="Deleting also discards unsaved changes to this draft. Draft deletion requires OWNER, ADMIN or EDITOR. Permissions are checked by the server." remove={signal => passportApi.deleteDraft(organizationId, passport.id, draftId, signal)} done={() => { clearUnsaved(); navigate(`/passports/${passport.id}`, { replace: true }); }} />}
-      </div>{canEdit ? <EditDraftForm draft={query.data} /> : <div className="section-body"><p>Read-only draft · Revision {query.data.version}</p><pre className="passport-json">{stringifyJson(query.data.data, 2)}</pre></div>}</section>
+      </div>{canEdit ? <EditDraftForm draft={query.data} owner={editorId} /> : <div className="section-body"><p>Read-only draft · Revision {query.data.version}</p><pre className="passport-json">{stringifyJson(query.data.data, 2)}</pre></div>}</section>
       <DraftSchemaDetails id={query.data.schemaVersionId} />
     </div>}
   </>;

@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '../shared/unsavedChangesContext';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -16,6 +17,7 @@ export function OrganizationsPage() {
   const queryClient = useQueryClient();
   const [created, setCreated] = useState('');
   const form = useForm({ resolver: zodResolver(organizationSchema), defaultValues: { name: '', slug: '' } });
+  const guard = useUnsavedChanges(form.formState.isDirty);
   const userId = user!.id;
   const mutation = useMutation({
     mutationFn: organizationApi.create,
@@ -36,6 +38,7 @@ export function OrganizationsPage() {
       const organization = await mutation.mutateAsync(values);
       setCreated(`Created ${organization.name}. Select it below to open its workspace.`);
       form.reset();
+      guard.markSaved();
     } catch { /* mutation.error is rendered below */ }
   });
   return <>

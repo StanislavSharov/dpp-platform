@@ -20,12 +20,16 @@ function Settings({ organization }: { organization: Organization }) {
   const { user } = useAuth(); const access = useAccess(); const { isOwner } = usePermissions();
   const [name, setName] = useState(organization.name); const [slug, setSlug] = useState(organization.slug);
   const [confirmation, setConfirmation] = useState(''); const [saved, setSaved] = useState(false);
-  const guard = useUnsavedChanges(name !== organization.name || slug !== organization.slug);
+  const [baseline, setBaseline] = useState({ name: organization.name, slug: organization.slug });
+  const guard = useUnsavedChanges(name !== baseline.name || slug !== baseline.slug);
   const mutation = useScopedMutation<'save' | 'delete', 'save' | 'delete'>(organizationKeys.list(user!.id), async (action, signal) => {
     if (action === 'save') await apiClient.put(`/api/organizations/${organization.id}`, { name: name.trim(), slug: slug.trim() }, { signal });
     else await apiClient.delete(`/api/organizations/${organization.id}`, { signal });
     return action;
-  }, action => { guard.markSaved(); setSaved(true); if (action === 'delete') access.refresh(); });
+  }, action => {
+    setBaseline({ name, slug }); guard.markSaved(); setSaved(true);
+    if (action === 'delete') access.refresh();
+  });
   return <><div className="page-heading"><p className="breadcrumb">Organization / Settings</p><h1>Organization settings</h1><p>Edit the name and slug for {organization.name}.</p></div>
     <ErrorNotice error={mutation.error} />{saved && <p role="status">Organization updated.</p>}
     <form className="panel section-body compact-form" onSubmit={e => { e.preventDefault(); if (!mutation.isPending) mutation.mutate('save'); }}>

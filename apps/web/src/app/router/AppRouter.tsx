@@ -25,7 +25,7 @@ import { SystemAdminPage } from '../../access/SystemAdminPage';
 
 function Workspace() {
   const { user } = useAuth();
-  return <OrganizationProvider key={user!.id}><UnsavedChangesProvider><Outlet /></UnsavedChangesProvider></OrganizationProvider>;
+  return <UnsavedChangesProvider key={user!.id}><OrganizationProvider><Outlet /></OrganizationProvider></UnsavedChangesProvider>;
 }
 export function AppRoutes() {
   return <Routes>

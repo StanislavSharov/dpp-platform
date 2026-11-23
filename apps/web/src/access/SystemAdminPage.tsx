@@ -12,7 +12,7 @@ import type { Category } from '../catalog/catalogTypes';
 import type { PassportSchema } from '../passports/passportTypes';
 import { jsonObject, parseJson, stringifyJson } from '../shared/json';
 import { useAccess } from './access';
-import { useUnsavedChanges } from '../shared/unsavedChangesContext';
+import { useConfirmLeave, useUnsavedChanges } from '../shared/unsavedChangesContext';
 
 const paths = { categories: '/api/productscategory', schemas: '/api/passport-schemas', versions: '/api/passport-schema-versions' };
 const metadataNames = new Set(['categories', 'schemas', 'schema', 'schema-version', 'schema-versions', 'versions', 'system-admin']);
@@ -22,9 +22,10 @@ export function SystemAdminPage() {
   return <AdminConsole />;
 }
 function AdminConsole() {
+  const confirmLeave = useConfirmLeave();
   const [tab, setTab] = useState<'categories' | 'schemas'>('categories');
   return <div className="system-admin"><div className="page-heading"><p className="breadcrumb">Global administration · SYSTEM_ADMIN</p><h1>System administration</h1><p>Global metadata shared across organizations. This area is separate from organization membership administration.</p></div>
-    <nav className="catalog-tabs" aria-label="Global administration"><button className="secondary-button" aria-pressed={tab === 'categories'} onClick={() => setTab('categories')}>Product Categories</button><button className="secondary-button" aria-pressed={tab === 'schemas'} onClick={() => setTab('schemas')}>Passport Schemas</button></nav>
+    <nav className="catalog-tabs" aria-label="Global administration"><button className="secondary-button" aria-pressed={tab === 'categories'} onClick={() => { if (tab !== 'categories' && confirmLeave()) setTab('categories'); }}>Product Categories</button><button className="secondary-button" aria-pressed={tab === 'schemas'} onClick={() => { if (tab !== 'schemas' && confirmLeave()) setTab('schemas'); }}>Passport Schemas</button></nav>
     <MetadataPage key={tab} kind={tab} />
   </div>;
 }
@@ -37,6 +38,8 @@ function useAdminMutation<T>(operation: (values: T, signal: AbortSignal) => Prom
   });
 }
 function MetadataPage({ kind }: { kind: 'categories' | 'schemas' }) {
+  const confirmLeave = useConfirmLeave();
+  const [metadataOpen, setMetadataOpen] = useState(false);
   const { user } = useAuth();
   const [selected, setSelected] = useState<Category | PassportSchema | null>(null);
   const [creating, setCreating] = useState(false); const [message, setMessage] = useState('');
@@ -47,11 +50,11 @@ function MetadataPage({ kind }: { kind: 'categories' | 'schemas' }) {
   const remove = useAdminMutation<string>((id, signal) => apiClient.delete(`${paths[kind]}/${id}`, { signal }), () => { setSelected(null); setMessage('Deleted successfully.'); });
   const label = kind === 'categories' ? 'Product Categories' : 'Passport Schemas';
   return <>
-    <div className="catalog-toolbar"><h2>{label}</h2><button className="primary-button" disabled={creating} onClick={() => { setSelected(null); setCreating(true); }}>Create {kind === 'categories' ? 'category' : 'schema'}</button><button className="secondary-button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Refresh</button></div>
+    <div className="catalog-toolbar"><h2>{label}</h2><button className="primary-button" disabled={creating} onClick={() => { if (confirmLeave()) { setSelected(null); setCreating(true); setMetadataOpen(true); } }}>Create {kind === 'categories' ? 'category' : 'schema'}</button><button className="secondary-button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Refresh</button></div>
     {message && <p role="status">{message}</p>}<ErrorNotice error={remove.error} />
     <QueryMessage pending={query.isPending} error={query.error} retry={() => { void query.refetch(); }} fetching={query.isFetching} />
-    {query.data && !query.error && <section className="panel table-scroll" aria-label={label} role="region" tabIndex={0}>{!query.data.length ? <p className="section-body">No {label.toLowerCase()} yet.</p> : <table><thead><tr><th scope="col">Name</th><th scope="col">Code</th><th scope="col">Status / category</th><th scope="col">Actions</th></tr></thead><tbody>{query.data.map(item => <tr key={item.id}><td>{item.name}</td><td>{item.code}</td><td>{'active' in item ? (item.active ? 'Active' : 'Inactive') : item.categoryId}</td><td><div className="catalog-actions"><button className="secondary-button" disabled={creating} onClick={() => setSelected(item)}>View / edit</button><button className="danger-button" disabled={remove.isPending || creating} onClick={() => { if (window.confirm(`Delete ${item.name}? Related resources may prevent deletion. This cannot be undone.`)) remove.mutate(item.id); }}>Delete</button></div></td></tr>)}</tbody></table>}</section>}
-    {(creating || selected) && <MetadataEditor key={selected?.id ?? 'new'} kind={kind} item={selected} close={() => { setSelected(null); setCreating(false); }} done={() => { setCreating(false); setSelected(null); setMessage('Metadata saved successfully.'); }} />}
+    {query.data && !query.error && <section className="panel table-scroll" aria-label={label} role="region" tabIndex={0}>{!query.data.length ? <p className="section-body">No {label.toLowerCase()} yet.</p> : <table><thead><tr><th scope="col">Name</th><th scope="col">Code</th><th scope="col">Status / category</th><th scope="col">Actions</th></tr></thead><tbody>{query.data.map(item => <tr key={item.id}><td>{item.name}</td><td>{item.code}</td><td>{'active' in item ? (item.active ? 'Active' : 'Inactive') : item.categoryId}</td><td><div className="catalog-actions"><button className="secondary-button" disabled={creating} onClick={() => { if (selected?.id === item.id || confirmLeave()) { setSelected(item); setMetadataOpen(true); } }}>View / edit</button><button className="danger-button" disabled={remove.isPending || creating} onClick={() => { if (confirmLeave() && window.confirm(`Delete ${item.name}? Related resources may prevent deletion. This cannot be undone.`)) remove.mutate(item.id); }}>Delete</button></div></td></tr>)}</tbody></table>}</section>}
+    {metadataOpen && (creating || selected) && <MetadataEditor key={selected?.id ?? 'new'} kind={kind} item={selected} close={() => { setMetadataOpen(false); setCreating(false); }} done={() => { setCreating(false); setMetadataOpen(false); setMessage('Metadata saved successfully.'); }} />}
     {kind === 'schemas' && selected && <Versions key={selected.id} schema={selected as PassportSchema} />}
   </>;
 }

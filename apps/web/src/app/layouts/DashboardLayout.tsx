@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ConsoleFooter, ConsoleHeader, ConsoleIcon } from '../../shared/ConsoleChrome';
 import { useAuth } from '../../../auth/hooks/useAuth';
@@ -14,6 +14,10 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const confirmLeave = useConfirmLeave();
+  const switchRoute = useRef<string | null>(null);
+  useEffect(() => {
+    if (switchRoute.current) { const route = switchRoute.current; switchRoute.current = null; navigate(route, { replace: true }); }
+  }, [workspace.activeOrganization?.id, navigate]);
   const access = useAccess();
   const { role, canManage, canRead } = usePermissions();
   return <div className="application-shell dashboard-shell">
@@ -21,11 +25,10 @@ export function DashboardLayout() {
     <ConsoleHeader>
       <label className="organization-switcher"><span className="sr-only">Active organization</span>
         <select aria-label="Active organization" value={workspace.activeOrganization?.id ?? ''} disabled={workspace.isPending || !!workspace.error || !workspace.organizations.length} onChange={event => {
-          if (event.target.value === workspace.activeOrganization?.id || !confirmLeave()) return;
-          workspace.selectOrganization(event.target.value);
-          if (location.pathname === '/products' || location.pathname.startsWith('/products/')) navigate('/products', { replace: true });
-          if (location.pathname === '/passports' || location.pathname.startsWith('/passports/')) navigate('/passports', { replace: true });
-          if (location.pathname === '/bulk-imports' || location.pathname.startsWith('/bulk-imports/')) navigate('/bulk-imports', { replace: true });
+          if (!workspace.selectOrganization(event.target.value)) return;
+          if (location.pathname === '/products' || location.pathname.startsWith('/products/')) switchRoute.current = '/products';
+          if (location.pathname === '/passports' || location.pathname.startsWith('/passports/')) switchRoute.current = '/passports';
+          if (location.pathname === '/bulk-imports' || location.pathname.startsWith('/bulk-imports/')) switchRoute.current = '/bulk-imports';
         }}>
           {!workspace.activeOrganization && <option value="">{workspace.isPending ? 'Loading…' : 'No active organization'}</option>}
           {workspace.organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}

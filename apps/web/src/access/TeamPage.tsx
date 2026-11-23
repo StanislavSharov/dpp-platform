@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '../shared/unsavedChangesContext';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -28,12 +29,17 @@ function Team({ organizationId }: { organizationId: string }) {
   const roles: Role[] = isOwner ? ['ADMIN', 'EDITOR', 'VIEWER'] : ['EDITOR', 'VIEWER'];
   const [email, setEmail] = useState(''); const [role, setRole] = useState<Role>('VIEWER');
   const [message, setMessage] = useState('');
-  const mutation = useScopedMutation<unknown, { kind: 'add' | 'role' | 'remove'; member?: Member; role?: Role }>(key, async (action, signal) => {
+  const guard = useUnsavedChanges(!!email || role !== 'VIEWER');
+  const mutation = useScopedMutation<string, { kind: 'add' | 'role' | 'remove'; member?: Member; role?: Role }>(key, async (action, signal) => {
     setMessage('');
-    if (action.kind === 'add') return apiClient.post(`${path}/by-email`, { email: email.trim(), role }, { signal });
-    if (action.kind === 'role') return apiClient.put(`${path}/${action.member!.id}`, { role: action.role, expectedVersion: action.member!.version }, { signal });
-    return apiClient.delete(`${path}/${action.member!.id}?expectedVersion=${action.member!.version}`, { signal });
-  }, () => { setMessage('Team updated successfully.'); setEmail(''); });
+    if (action.kind === 'add') await apiClient.post(`${path}/by-email`, { email: email.trim(), role }, { signal });
+    else if (action.kind === 'role') await apiClient.put(`${path}/${action.member!.id}`, { role: action.role, expectedVersion: action.member!.version }, { signal });
+    else await apiClient.delete(`${path}/${action.member!.id}?expectedVersion=${action.member!.version}`, { signal });
+    return action.kind;
+  }, kind => {
+    setMessage('Team updated successfully.');
+    if (kind === 'add') { setEmail(''); setRole('VIEWER'); guard.markSaved(); }
+  });
   const conflict = mutation.error instanceof ApiError && mutation.error.status === 409;
   const disabled = mutation.isPending || conflict || query.isFetching || !!query.error;
   return <>

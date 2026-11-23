@@ -4,7 +4,7 @@ import type { Organization } from './organizationApi';
 export type OrganizationContextValue = {
   organizations: Organization[];
   activeOrganization: Organization | null;
-  selectOrganization: (id: string) => void;
+  selectOrganization: (id: string) => boolean;
   isPending: boolean;
   isFetching: boolean;
   error: unknown;

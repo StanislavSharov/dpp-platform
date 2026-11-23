@@ -10,15 +10,23 @@ function NavigationGuard({ guard }: { guard: UnsavedGuard }) {
   return null;
 }
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
-  const dirty = useRef(false);
+  const dirty = useRef(new Set<symbol>());
+  const listeners = useRef(new Set<() => void>());
   const router = useContext(UNSAFE_DataRouterContext);
-  const guard = useMemo<UnsavedGuard>(() => ({ setDirty: value => { dirty.current = value; }, markSaved: () => { dirty.current = false; }, confirmLeave: () => {
-    if (!dirty.current) return true;
-    if (!window.confirm(discardMessage)) return false;
-    dirty.current = false; return true;
-  } }), []);
+  const guard = useMemo<UnsavedGuard>(() => ({
+    setDirty: (id, value) => {
+      const wasDirty = dirty.current.size > 0;
+      if (value) dirty.current.add(id); else dirty.current.delete(id);
+      if (wasDirty !== (dirty.current.size > 0)) listeners.current.forEach(listener => listener());
+    },
+    isDirty: id => dirty.current.has(id),
+    subscribe: listener => { listeners.current.add(listener); return () => { listeners.current.delete(listener); }; },
+    getSnapshot: () => dirty.current.size > 0,
+    // Confirmation never clears registrations: only their owners can do that.
+    confirmLeave: () => !dirty.current.size || window.confirm(discardMessage),
+  }), []);
   useEffect(() => {
-    const beforeUnload = (event: BeforeUnloadEvent) => { if (dirty.current) { event.preventDefault(); event.returnValue = ''; } };
+    const beforeUnload = (event: BeforeUnloadEvent) => { if (dirty.current.size) { event.preventDefault(); event.returnValue = ''; } };
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);
   }, []);

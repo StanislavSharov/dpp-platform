@@ -65,7 +65,7 @@ export function CreateDraftForm({ passportId, categoryId, cancel }: { passportId
     <SaveActions pending={mutation.isPending} error={mutation.error} disabled={!schemaVersionId || !!createdWithChanges} label="Create draft" cancel={() => { if (guard.confirmDiscard()) cancel(); }} />
   </form>;
 }
-export function EditDraftForm({ draft }: { draft: PassportDraft }) {
+export function EditDraftForm({ draft, owner }: { draft: PassportDraft; owner?: symbol }) {
   const { canManage } = usePermissions();
   const { organizationId, key } = usePassportScope();
   const client = useQueryClient();
@@ -80,7 +80,7 @@ export function EditDraftForm({ draft }: { draft: PassportDraft }) {
   const [numericChanges, setNumericChanges] = useState<string[]>([]);
   const form = useForm<DraftEditorValues>({ resolver: zodResolver(draftEditorSchema), defaultValues: valuesFor(draft) });
   const dirty = form.formState.isDirty || pendingNumber;
-  const guard = useUnsavedChanges(dirty);
+  const guard = useUnsavedChanges(dirty, owner);
   const mutation = usePassportMutation(async (values: DraftEditorValues, signal) => ({ updated: await passportApi.updateDraft(organizationId, draft.passportId, draft.id, { title: values.title, data: jsonObject.parse(parseJson(values.json)), expectedVersion: baseline.version }, signal), submitted: values }), ({ updated, submitted }) => {
     const changes = changedNumbers(parseJson(submitted.json), updated.data);
     setNumericChanges(changes); setBaseline(updated); form.reset(valuesFor(updated)); setValidation(null);
