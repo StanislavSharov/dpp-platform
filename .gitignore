@@ -10,3 +10,200 @@ dist/
 *.log
 .DS_Store
 ./docs
+
+# ==================================================
+# IDE & EDITORS
+# ==================================================
+
+# IntelliJ IDEA / JetBrains
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Visual Studio Code
+.vscode/
+
+# JetBrains Fleet
+.fleet/
+
+# Eclipse / STS
+.classpath
+.project
+.settings/
+.factorypath
+.springBeans
+.metadata/
+
+
+# ==================================================
+# ENVIRONMENT VARIABLES & SECRETS
+# ==================================================
+
+# Environment files
+.env
+.env.*
+
+# Allow safe environment templates
+!.env.example
+!.env.sample
+!.env.template
+!.env.*.example
+!.env.*.sample
+!.env.*.template
+
+# direnv
+.envrc
+.direnv/
+
+# Spring Boot local/private configuration
+application-local.yml
+application-local.yaml
+application-local.properties
+application-secrets.yml
+application-secrets.yaml
+application-secrets.properties
+
+# Private keys / certificates containing secrets
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Local secret directories
+.secrets/
+secrets/
+
+
+# ==================================================
+# JAVA / SPRING BOOT / MAVEN
+# ==================================================
+
+# Maven build output
+target/
+
+# Java compiled files
+*.class
+
+# Gradle (if used)
+.gradle/
+build/
+
+# IDE compiler output
+out/
+
+# JVM crash reports / memory dumps
+hs_err_pid*
+replay_pid*
+*.hprof
+*.jfr
+
+# Keep Maven Wrapper and Gradle Wrapper tracked
+# DO NOT ignore:
+# .mvn/wrapper/
+# mvnw
+# mvnw.cmd
+# gradle/wrapper/
+# gradlew
+# gradlew.bat
+
+
+# ==================================================
+# NODE.JS / TYPESCRIPT / REACT
+# ==================================================
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.next/
+.nuxt/
+.output/
+.svelte-kit/
+
+# Build caches
+.vite/
+.turbo/
+.parcel-cache/
+.cache/
+.eslintcache
+*.tsbuildinfo
+
+# Yarn / npm temporary logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Test coverage
+coverage/
+.nyc_output/
+*.lcov
+
+# Storybook output
+storybook-static/
+
+
+# ==================================================
+# TESTING / E2E
+# ==================================================
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/
+
+# Cypress generated artifacts
+cypress/screenshots/
+cypress/videos/
+
+
+# ==================================================
+# LOGS & TEMPORARY FILES
+# ==================================================
+
+*.log
+*.log.*
+logs/
+
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+*.bak
+
+.tmp/
+.temp/
+
+
+# ==================================================
+# DOCKER LOCAL DATA
+# ==================================================
+
+# Optional local bind-mounted volumes
+# Use these directories only for runtime data.
+docker-data/
+.docker-data/
+
+
+# ==================================================
+# OPERATING SYSTEM FILES
+# ==================================================
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+.nfs*
