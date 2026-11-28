@@ -16,6 +16,8 @@ function match(actual: string, expected: string) {
   if (actual !== expected) throw new ApiError(404, 'PARENT_MISMATCH', 'This record does not belong to the selected parent.');
 }
 export const passportApi = {
+  createProductDraft: async (org: string, productId: string, values: CreateDraft, signal?: AbortSignal) =>
+    draftSchema.parse(await apiClient.post(scope(`/api/products/${pathId(productId)}/passport-drafts`, org), createDraftSchema.parse(values), jsonOptions(signal))),
   public: async (id: string, signal?: AbortSignal) => {
     const value = publicPassportSchema.parse(await apiClient.get(`/api/public/passports/${pathId(id)}`, { ...jsonOptions(signal), auth: false, credentials: 'omit' }));
     match(value.id, id); return value;

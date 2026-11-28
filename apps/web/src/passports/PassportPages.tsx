@@ -8,13 +8,10 @@ import { useProduct } from '../catalog/catalogRouteContext';
 import { DeleteAction, Details, QueryMessage } from '../catalog/CatalogUI';
 import { useOrganization } from '../organizations/useOrganization';
 import { ApiError } from '../shared/api/apiClient';
-import { ErrorNotice } from '../shared/Feedback';
-import { useRetryDelay } from '../shared/useRetryDelay';
 import { passportApi } from './passportApi';
-import { useDrafts, usePassport, usePassportMutation, usePassports, usePassportScope } from './usePassports';
-import type { Passport } from './passportTypes';
+import { useDrafts, usePassport, usePassports, usePassportScope } from './usePassports';
 import { MAX_DRAFTS } from './passportTypes';
-import { CreateDraftForm } from './DraftForms';
+import { PassportWizard } from './PassportWizard';
 import { usePassportContext } from './passportRouteContext';
 import type { PassportContext } from './passportRouteContext';
 import { PassportSharing } from './PassportSharing';
@@ -31,17 +28,14 @@ export function PassportGate() {
 function ProductPassportPanel({ product }: { product: Product }) {
   const { canEdit } = usePermissions();
   const { organizationId, key } = usePassportScope();
-  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
   const query = useQuery({ queryKey: [...key, 'product', product.id], queryFn: ({ signal }) => passportApi.forProduct(organizationId, product.id, signal) });
-  const create = usePassportMutation<Passport, void>((_, signal) => passportApi.create(organizationId, product.id, signal), passport => navigate(`/passports/${passport.id}`));
-  const delay = useRetryDelay(create.error);
   return <section className="panel section-body"><h2>Passport for {product.name}</h2>
     <p>Each product has one passport. Use its drafts to prepare changes.</p>
     <QueryMessage pending={query.isPending} error={isMissing(query.error) ? null : query.error} retry={() => { void query.refetch(); }} fetching={query.isFetching} />
     {query.data && !query.error && <><p>Status: <StatusBadge status={query.data.status} /></p><Link className="secondary-button" to={`/passports/${query.data.id}`}>Open passport</Link></>}
-    {isMissing(query.error) && <><p>No passport exists for this product.</p>{canEdit && <button className="primary-button" disabled={create.isPending || delay > 0} onClick={() => create.mutate()}>{delay ? `Retry in ${delay}s` : create.isPending ? 'Creating…' : 'Create passport'}</button>}</>}
-    <ErrorNotice error={create.error} />
-    {create.error instanceof ApiError && create.error.status === 409 && <p>A passport may already exist. <button className="secondary-button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Find existing passport</button></p>}
+    {(isMissing(query.error) || query.data) && canEdit && !creating && <button className="primary-button" onClick={() => setCreating(true)}>Create passport draft</button>}
+    {creating && <PassportWizard product={product} passportId={query.data?.id} cancel={() => setCreating(false)} />}
   </section>;
 }
 export function ProductPassportPage() { const { product } = useProduct(); return <ProductPassportPanel product={product} />; }
@@ -103,7 +97,7 @@ export function PassportDetailsPage() {
     <PassportSharing passport={passport} />
     <div className="catalog-toolbar"><h2>Drafts ({drafts.data?.length ?? 0}/{MAX_DRAFTS})</h2>{canEdit && <button className="secondary-button" disabled={creating || full || !drafts.isSuccess} onClick={() => setCreating(true)}>Create draft</button>}</div>
     {full && <p role="status">This passport has reached the limit of {MAX_DRAFTS} drafts. Delete an unneeded draft before creating another.</p>}
-    {canEdit && creating && <section className="panel"><CreateDraftForm passportId={passport.id} categoryId={product.categoryId} cancel={() => setCreating(false)} /></section>}
+    {canEdit && creating && <section className="panel"><PassportWizard passportId={passport.id} product={product} cancel={() => setCreating(false)} /></section>}
     <QueryMessage pending={drafts.isPending} error={drafts.error} retry={() => { void drafts.refetch(); }} fetching={drafts.isFetching} />
     {drafts.data && !drafts.error && (!drafts.data.length ? <p>No drafts yet. Create a draft using a schema for this product category.</p> : <div className="panel table-scroll" tabIndex={0} role="region" aria-label="Passport drafts"><table><thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Revision</th><th scope="col">Updated</th></tr></thead><tbody>{drafts.data.map(draft => <tr key={draft.id}><td><Link to={`/passports/${passport.id}/drafts/${draft.id}`}>{draft.title}</Link></td><td><StatusBadge status={draft.status} /></td><td>{draft.version}</td><td>{new Date(draft.updatedAt).toLocaleString()}</td></tr>)}</tbody></table></div>)}
   </>;

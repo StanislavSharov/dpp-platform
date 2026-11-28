@@ -3,7 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import type { UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Field, SaveActions, QueryMessage } from '../catalog/CatalogUI';
 import { ApiError } from '../shared/api/apiClient';
 import { useRetryDelay } from '../shared/useRetryDelay';
@@ -12,7 +12,6 @@ import { passportApi } from './passportApi';
 import { draftEditorSchema } from './passportTypes';
 import type { DraftEditorValues, PassportDraft } from './passportTypes';
 import { usePassportMutation, usePassportScope } from './usePassports';
-import { SchemaSelector } from './SchemaSelector';
 import { changedNumbers, isObject, jsonObject, parseJson, stringifyJson } from '../shared/json';
 import { DynamicForm } from './DynamicForm';
 import type { DraftValidationResult, ValidationError } from './passportTypes';
@@ -20,7 +19,7 @@ import { PublishDialog } from './PublishDialog';
 import { usePermissions } from '../access/access';
 
 const valuesFor = (draft: PassportDraft) => ({ title: draft.title, json: stringifyJson(draft.data, 2) });
-function EditorFields({ form, disabled, schemaVersionId, errors = [], pendingNumber = false, onPendingChange }: { form: UseFormReturn<DraftEditorValues>; disabled: boolean; schemaVersionId?: string; errors?: ValidationError[]; pendingNumber?: boolean; onPendingChange?: (pending: boolean) => void }) {
+export function EditorFields({ form, disabled, schemaVersionId, errors = [], pendingNumber = false, onPendingChange }: { form: UseFormReturn<DraftEditorValues>; disabled: boolean; schemaVersionId?: string; errors?: ValidationError[]; pendingNumber?: boolean; onPendingChange?: (pending: boolean) => void }) {
   const { key } = usePassportScope();
   const definition = useQuery({ queryKey: [...key, 'schema-version', schemaVersionId], queryFn: ({ signal }) => passportApi.schemaVersion(schemaVersionId!, signal), enabled: !!schemaVersionId });
   const [mode, setMode] = useState<'form' | 'json'>(schemaVersionId ? 'form' : 'json');
@@ -45,25 +44,6 @@ function EditorFields({ form, disabled, schemaVersionId, errors = [], pendingNum
       }}>Format JSON</button>
     </div>}
   </>;
-}
-export function CreateDraftForm({ passportId, categoryId, cancel }: { passportId: string; categoryId: string; cancel: () => void }) {
-  const { organizationId } = usePassportScope();
-  const [schemaVersionId, setSchemaVersionId] = useState('');
-  const [createdWithChanges, setCreatedWithChanges] = useState<PassportDraft | null>(null);
-  const form = useForm<DraftEditorValues>({ resolver: zodResolver(draftEditorSchema), defaultValues: { title: '', json: '{}' } });
-  const guard = useUnsavedChanges(form.formState.isDirty || !!schemaVersionId);
-  const navigate = useNavigate();
-  const mutation = usePassportMutation(async (values: DraftEditorValues, signal) => ({ draft: await passportApi.createDraft(organizationId, passportId, { title: values.title, data: jsonObject.parse(parseJson(values.json)), schemaVersionId }, signal), submitted: values }), ({ draft, submitted }) => {
-    if (changedNumbers(parseJson(submitted.json), draft.data).length) { setCreatedWithChanges(draft); return; }
-    guard.markSaved(); navigate(`/passports/${passportId}/drafts/${draft.id}`);
-  });
-  const delay = useRetryDelay(mutation.error);
-  return <form className="compact-form catalog-form draft-form" aria-label="Create draft" noValidate onSubmit={form.handleSubmit(values => { if (schemaVersionId && !createdWithChanges && !mutation.isPending && !delay) mutation.mutate(values); })}>
-    <h2>Create draft</h2><SchemaSelector categoryId={categoryId} value={schemaVersionId} onChange={setSchemaVersionId} disabled={mutation.isPending} />
-    <EditorFields form={form} disabled={mutation.isPending} />
-    {createdWithChanges && <div role="alert"><p>The draft was created, but the server returned different numeric values. Your exact input is still above for review and copying. Creation is disabled to avoid duplicates.</p><details><summary>Returned server data</summary><pre className="passport-json">{stringifyJson(createdWithChanges.data, 2)}</pre></details><Link to={`/passports/${passportId}/drafts/${createdWithChanges.id}`}>Open created draft</Link></div>}
-    <SaveActions pending={mutation.isPending} error={mutation.error} disabled={!schemaVersionId || !!createdWithChanges} label="Create draft" cancel={() => { if (guard.confirmDiscard()) cancel(); }} />
-  </form>;
 }
 export function EditDraftForm({ draft, owner }: { draft: PassportDraft; owner?: symbol }) {
   const { canManage } = usePermissions();

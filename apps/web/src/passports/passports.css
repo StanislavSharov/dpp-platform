@@ -46,3 +46,6 @@
   .published-object dd { margin-left: 8px; }
   .draft-lifecycle { align-items: stretch; flex-direction: column; }
 }
+
+.wizard-steps { display: flex; flex-wrap: wrap; gap: 1rem 2rem; padding-inline-start: 1.5rem; }
+.wizard-steps [aria-current="step"] { font-weight: 700; text-decoration: underline; }

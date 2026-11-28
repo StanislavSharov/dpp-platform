@@ -41,6 +41,15 @@ public class BulkImportController {
         }
     }
 
+    @PostMapping(value = "/single-preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> singlePreview(@RequestParam UUID organizationId,
+            @RequestParam UUID categoryId, @RequestParam UUID schemaVersionId,
+            @RequestPart("file") MultipartFile file, @RequestPart("mapping") Map<String, String> mapping) throws IOException {
+        try (var input = file.getInputStream()) {
+            return ResponseEntity.ok(service.mapSingle(organizationId, categoryId, schemaVersionId, mapping, input));
+        }
+    }
+
     @PostMapping("/mapping/suggest")
     public ResponseEntity<AiMappingResponse> suggestMapping(@Valid @RequestBody AiMappingRequest request) {
         return ResponseEntity.ok(aiMappingService.suggestMapping(request.organizationId(), request.categoryId(),

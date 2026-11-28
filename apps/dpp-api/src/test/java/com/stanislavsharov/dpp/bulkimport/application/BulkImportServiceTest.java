@@ -48,6 +48,11 @@ class BulkImportServiceTest {
         verify(drafts).createForProduct(organization, null, schemaVersion, "A", Map.of(
                 "voltage", new java.math.BigDecimal("3.6"), "count", new java.math.BigInteger("5000"),
                 "serial", "001234", "active", true, "Extra", "1234"));
+        // The preview and bulk path must produce the same passport data for the same columns.
+        fields.remove("SKU"); fields.remove("Model");
+        var preview = service.mapSingle(organization, category, schemaVersion, fields,
+                csv("Voltage,Count,Serial,Active,Extra\n3.6,5000,001234,true,1234"));
+        verify(drafts).createForProduct(organization, null, schemaVersion, "A", preview);
     }
 
     @Test
@@ -64,6 +69,71 @@ class BulkImportServiceTest {
     }
     private ByteArrayInputStream csv(String text) {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void singlePreviewPreservesCustomDataAndNeverCreatesProductsOrDrafts() throws Exception {
+        var result = service.mapSingle(organization, category, schemaVersion,
+                Map.of("Voltage", "passport.voltage"), csv("Voltage,Factory\n1234567890123.123456,00123"));
+        assertEquals(new java.math.BigDecimal("1234567890123.123456"), result.get("voltage"));
+        assertEquals("00123", result.get("Factory"));
+        verifyNoInteractions(products, drafts);
+    }
+
+    @Test
+    void singlePreviewRejectsMultipleRowsInvalidValuesCollisionsAndProductTargets() {
+        for (String content : java.util.List.of("V\n", "V\n1\n2", "V\nNaN", "V,V\n1,2", "V\n1,2")) {
+            assertThrows(InvalidParameterException.class, () -> service.mapSingle(organization, category, schemaVersion,
+                    Map.of("V", "passport.voltage"), csv(content)));
+        }
+        assertThrows(InvalidParameterException.class, () -> service.mapSingle(organization, category, schemaVersion,
+                Map.of("V", "passport.voltage"), csv("V,voltage\n1,2")));
+        assertThrows(InvalidParameterException.class, () -> service.mapSingle(organization, category, schemaVersion,
+                Map.of("V", "product.name"), csv("V\nName")));
+        assertThrows(InvalidParameterException.class, () -> service.mapSingle(organization, UUID.randomUUID(), schemaVersion,
+                Map.of(), csv("V\n1")));
+        verifyNoInteractions(products, drafts);
+    }
+
+    @Test
+    void singleAllowsUnmappedColumnsWhileBulkKeepsItsMappingContract() throws Exception {
+        var fields = new java.util.HashMap<String, String>();
+        fields.put("Factory", ""); fields.put("Reference", null);
+        assertEquals(Map.of("Factory", "00123", "Reference", ""), service.mapSingle(
+                organization, category, schemaVersion, fields, csv("Factory,Reference\n00123,")));
+        assertEquals(Map.of("Factory", "00123"), service.mapSingle(
+                organization, category, schemaVersion, Map.of(), csv("Factory\n00123")));
+        fields.putAll(mapping);
+        assertThrows(InvalidParameterException.class, () -> service.create(organization, category, schemaVersion,
+                fields, csv("SKU,Model,Factory,Reference\nA,Name,00123,")));
+        assertThrows(InvalidParameterException.class, () -> service.mapSingle(organization, category, schemaVersion,
+                Map.of("Absent", ""), csv("Factory\n00123")));
+        verifyNoInteractions(products, drafts);
+    }
+
+    @Test
+    void bothPathsRejectTheSameMappingAndConversionProblemsBeforeWriting() {
+        var invalidMappings = java.util.List.of(
+                Map.of("A", "passport.missing"),
+                Map.of("A", "passport.voltage", "B", "passport.voltage"),
+                Map.of("A", "passport.voltage"), // collides with the unmapped voltage column
+                Map.of("Absent", "passport.serial"),
+                Map.of("A", "passport.count"),
+                Map.of("A", "passport.active"));
+        for (var fields : invalidMappings) {
+            assertThrows(InvalidParameterException.class, () -> service.mapSingle(organization, category, schemaVersion,
+                    fields, csv("A,B,voltage\n1.2,text,4")));
+            var bulkFields = new java.util.HashMap<>(fields);
+            bulkFields.putAll(mapping);
+            assertThrows(InvalidParameterException.class, () -> service.create(organization, category, schemaVersion,
+                    bulkFields, csv("SKU,Model,A,B,voltage\nID,Name,1.2,text,4")));
+        }
+        // A bad later row must still prevent all bulk writes.
+        var fields = new java.util.HashMap<>(mapping);
+        fields.put("A", "passport.count");
+        assertThrows(InvalidParameterException.class, () -> service.create(organization, category, schemaVersion,
+                fields, csv("SKU,Model,A\nID1,Name,1\nID2,Name,1.2")));
+        verifyNoInteractions(products, drafts);
     }
 
     @Test

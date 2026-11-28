@@ -56,7 +56,9 @@ function SchemaNode({ schema, value, onChange, path, name, required = false, dis
     const unknown = Object.keys(value).filter(key => !Object.hasOwn(properties, key));
     control = <>
       {Object.entries(properties).map(([key, property]) => <SchemaNode key={key} schema={schemaOf(property)} value={Object.hasOwn(value, key) ? value[key] : undefined} onChange={next => changeProperty(key, next)} path={pointer(path, key)} name={key} required={requiredNames.includes(key)} disabled={readOnly} errors={errors} pending={pending} hasPending={hasPending} depth={depth + 1} />)}
-      {unknown.length > 0 && <details><summary>{unknown.length} additional fields preserved</summary><p>These fields are kept when you save. Edit them in advanced JSON.{definition.additionalProperties === false && ' This schema disallows additional fields; the server will validate them.'}</p><pre className="passport-json">{stringifyJson(Object.fromEntries(unknown.map(key => [key, value[key]])), 2)}</pre></details>}
+      {unknown.length > 0 && <details open><summary>{unknown.length} additional fields preserved</summary><p>These fields are kept when you save. You can also inspect every field in Advanced JSON.{definition.additionalProperties === false && ' This template forbids additional fields here. They can be saved in a draft, but validation and publication will fail until the data conforms to the selected template.'}</p>
+        {unknown.map(key => <SchemaNode key={key} schema={{ type: value[key] === null ? 'null' : isObject(value[key]) ? 'object' : Array.isArray(value[key]) ? 'array' : isLosslessNumber(value[key]) ? 'number' : typeof value[key] }} value={value[key]} onChange={next => changeProperty(key, next)} path={pointer(path, key)} name={key} disabled={readOnly} errors={errors} pending={pending} hasPending={hasPending} depth={depth + 1} />)}
+      </details>}
       {!Object.keys(properties).length && <p>No named properties. Use advanced JSON to add data.</p>}
     </>;
   } else if (type === 'array' && Array.isArray(value)) {

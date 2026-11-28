@@ -62,6 +62,24 @@ class BulkImportIntegrationTest extends IsolatedApplicationTest {
     }
 
     @Test
+    void singlePreviewIsReadOnlyAndOrganizationScoped() throws Exception {
+        for (UUID requestedOrg : List.of(organizationId, UUID.randomUUID())) {
+            var result = mvc.perform(multipart("/api/bulk-imports/single-preview")
+                    .file(new MockMultipartFile("file", "sample.csv", "text/csv",
+                            "Capacity,Factory\n100.25,00123".getBytes(StandardCharsets.UTF_8)))
+                    .file(new MockMultipartFile("mapping", "", "application/json",
+                            "{\"Capacity\":\"passport.capacityAh\"}".getBytes(StandardCharsets.UTF_8)))
+                    .param("organizationId", requestedOrg.toString())
+                    .param("categoryId", categoryId.toString()).param("schemaVersionId", schemaVersionId.toString())
+                    .header("Authorization", "Bearer " + token));
+            if (requestedOrg.equals(organizationId)) result.andExpect(status().isOk())
+                    .andExpect(jsonPath("$.capacityAh").value(100.25)).andExpect(jsonPath("$.Factory").value("00123"));
+            else result.andExpect(status().isForbidden());
+        }
+        assertEquals(0L, products());
+    }
+
+    @Test
     void mappingSuggestionUsesServerTargetsAndChecksMembership() throws Exception {
         var columns = Map.of("SKU", List.of("A"));
         org.mockito.Mockito.when(mappingClient.suggest(columns, List.of("product.identifier", "product.name", "passport.capacityAh")))

@@ -8,6 +8,7 @@ import { stringifyJson } from '../shared/json';
 
 export function SchemaMetadata({ value }: { value: PassportSchemaVersion }) {
   return <div className="schema-metadata"><Details entries={[
+    ['Description', typeof value.definition.description === 'string' ? value.definition.description : 'No description provided.'],
     ['Schema version', `Version ${value.versionNumber}`], ['Version ID', value.id], ['Created', new Date(value.createdAt).toLocaleString()],
   ]} /><details><summary>View schema definition</summary><pre className="passport-json">{stringifyJson(value.definition, 2)}</pre></details></div>;
 }
