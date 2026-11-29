@@ -207,3 +207,7 @@ $RECYCLE.BIN/
 
 # Linux
 .nfs*
+.run/
+.local-keys/
+data/imports/
+*.dump
