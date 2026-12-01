@@ -14,6 +14,8 @@ import { MAX_DRAFTS } from './passportTypes';
 import { PassportWizard } from './PassportWizard';
 import { usePassportContext } from './passportRouteContext';
 import type { PassportContext } from './passportRouteContext';
+import { DraftContent } from './DraftPage';
+import { useConfirmLeave } from '../shared/unsavedChangesContext';
 import { PassportSharing } from './PassportSharing';
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -85,6 +87,9 @@ export function PassportDetailsPage() {
   const { passport, product } = usePassportContext(); const { organizationId, key } = usePassportScope();
   const drafts = useDrafts(passport.id); const [creating, setCreating] = useState(false); const navigate = useNavigate();
   const location = useLocation();
+  const [selectedDraft, setSelectedDraft] = useState('');
+  const confirmLeave = useConfirmLeave();
+  const activeDraft = drafts.data?.find(draft => draft.id === selectedDraft) ?? drafts.data?.[0];
   const full = (drafts.data?.length ?? 0) >= MAX_DRAFTS;
   const canDelete = passport.status === 'DRAFT' && passport.publishedData === null && drafts.isSuccess && !drafts.data.length;
   return <>
@@ -95,10 +100,16 @@ export function PassportDetailsPage() {
     </section>
     {location.state?.published && passport.status === 'PUBLISHED' && <p role="status">Passport published successfully. The published draft has been removed.</p>}
     <PassportSharing passport={passport} />
-    <div className="catalog-toolbar"><h2>Drafts ({drafts.data?.length ?? 0}/{MAX_DRAFTS})</h2>{canEdit && <button className="secondary-button" disabled={creating || full || !drafts.isSuccess} onClick={() => setCreating(true)}>Create draft</button>}</div>
+    <div className="catalog-toolbar"><h2>Passport data</h2>{canEdit && <button className="secondary-button" disabled={creating || full || !drafts.isSuccess} onClick={() => { if (confirmLeave()) setCreating(true); }}>Create another draft</button>}</div>
     {full && <p role="status">This passport has reached the limit of {MAX_DRAFTS} drafts. Delete an unneeded draft before creating another.</p>}
     {canEdit && creating && <section className="panel"><PassportWizard passportId={passport.id} product={product} cancel={() => setCreating(false)} /></section>}
     <QueryMessage pending={drafts.isPending} error={drafts.error} retry={() => { void drafts.refetch(); }} fetching={drafts.isFetching} />
-    {drafts.data && !drafts.error && (!drafts.data.length ? <p>No drafts yet. Create a draft using a schema for this product category.</p> : <div className="panel table-scroll" tabIndex={0} role="region" aria-label="Passport drafts"><table><thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Revision</th><th scope="col">Updated</th></tr></thead><tbody>{drafts.data.map(draft => <tr key={draft.id}><td><Link to={`/passports/${passport.id}/drafts/${draft.id}`}>{draft.title}</Link></td><td><StatusBadge status={draft.status} /></td><td>{draft.version}</td><td>{new Date(draft.updatedAt).toLocaleString()}</td></tr>)}</tbody></table></div>)}
+    {drafts.isSuccess && !drafts.data.length && passport.status !== 'PUBLISHED' && <p>No passport data yet. Create a draft to enter or import your data.</p>}
+    {!creating && !drafts.error && activeDraft && <>
+      <p>{passport.status === 'PUBLISHED' ? 'These are unpublished changes. Your published passport is shown above.' : 'Your passport data is saved below. Review it, validate the saved draft, then publish it to make it publicly available.'}</p>
+      {drafts.data && drafts.data.length > 1 && <div className="form-field"><label htmlFor="passport-draft">Working draft</label><select id="passport-draft" value={activeDraft.id} onChange={event => { if (confirmLeave()) setSelectedDraft(event.target.value); }}>{drafts.data.map(draft => <option key={draft.id} value={draft.id}>{draft.title} ({draft.status})</option>)}</select></div>}
+      <DraftContent key={activeDraft.id} draftId={activeDraft.id} embedded />
+    </>}
+
   </>;
 }

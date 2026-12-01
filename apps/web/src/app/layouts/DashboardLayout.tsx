@@ -46,8 +46,7 @@ export function DashboardLayout() {
           <NavLink className="dashboard-nav-link" to="/dashboard" end onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="home" />Overview</NavLink>
           <NavLink className="dashboard-nav-link" to="/organizations" onClick={() => setNavigationOpen(false)}><ConsoleIcon />Organizations</NavLink>
           {canRead && <><NavLink className="dashboard-nav-link" to="/products" onClick={() => setNavigationOpen(false)}><ConsoleIcon />Products</NavLink>
-          <NavLink className="dashboard-nav-link" to="/passports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Passports</NavLink>
-          <NavLink className="dashboard-nav-link" to="/bulk-imports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Bulk import</NavLink></>}
+          <NavLink className="dashboard-nav-link" to="/passports" onClick={() => setNavigationOpen(false)}><ConsoleIcon kind="document" />Passports</NavLink></>}
           {canManage && <><NavLink className="dashboard-nav-link" to="/team" onClick={() => setNavigationOpen(false)}>Team</NavLink><NavLink className="dashboard-nav-link" to="/organization-settings" onClick={() => setNavigationOpen(false)}>Organization settings</NavLink></>}
         </nav>
         {access.data?.systemAdmin && !access.pending && !access.error && <><p className="nav-caption">Global administration</p><nav aria-label="System navigation"><NavLink className="dashboard-nav-link" to="/system-admin" onClick={() => setNavigationOpen(false)}>System Admin</NavLink></nav></>}

@@ -12,3 +12,14 @@
 .bulk-import-workspace .bulk-confirm input { width: auto; }
 .bulk-import-workspace .catalog-actions { flex-wrap: wrap; gap: 1rem; }
 @media (max-width: 600px) { .bulk-import-workspace .section-body { padding: 1rem; } .bulk-import-workspace .bulk-dropzone { padding: .75rem; } }
+
+.bulk-import-workspace .primary-button[aria-busy="true"],
+.bulk-import-workspace .secondary-button[aria-busy="true"] { cursor: wait; }
+.bulk-recommendation-progress { width: min(100%, 24rem); accent-color: #245535; }
+.bulk-success { color: #245535; font-weight: 600; }
+.bulk-recommendation-applied { background: #f0f8f3; }
+.bulk-validation { color: #a21b13; }
+.bulk-validation:empty { display: none; }
+.bulk-spinner { display: inline-block; width: 1rem; height: 1rem; margin-right: .5rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: bulk-spin .8s linear infinite; }
+@keyframes bulk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bulk-spinner { animation: none; } }

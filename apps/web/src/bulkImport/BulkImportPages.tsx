@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Outlet, useNavigate, useParams } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useOrganization } from '../organizations/useOrganization';
@@ -13,6 +13,7 @@ import { CsvPreview } from './CsvPreview';
 import { MappingForm } from './MappingForm';
 import { fileProblem } from './bulkImportTypes';
 import { useBulkScope, useCsvPreview, useImportJob } from './useBulkImport';
+import { recentImportJob } from './recentImportJob';
 import { usePermissions } from '../access/access';
 
 export function BulkImportGate() {
@@ -23,8 +24,10 @@ export function BulkImportGate() {
 }
 
 function JobLookup() {
+  const { userId, organizationId } = useBulkScope();
+  const recent = recentImportJob(userId, organizationId);
   const [id, setId] = useState(''); const [error, setError] = useState(''); const navigate = useNavigate();
-  return <form className="panel section-body" onSubmit={event => { event.preventDefault(); if (!z.uuid().safeParse(id.trim()).success) { setError('Enter a valid job ID (UUID).'); return; } navigate(`/bulk-imports/jobs/${id.trim()}`); }}><h2>Reopen an import job</h2><p>Paste a previously returned job ID. The Backend does not provide a job history list.</p><div className="form-field"><label htmlFor="import-job-id">Job ID</label><input id="import-job-id" value={id} onChange={event => { setId(event.target.value); setError(''); }} aria-describedby={error ? 'job-id-error' : undefined} aria-invalid={!!error} /></div>{error && <p id="job-id-error" role="alert">{error}</p>}<button className="secondary-button" type="submit">Open job status</button></form>;
+  return <form className="panel section-body" onSubmit={event => { event.preventDefault(); if (!z.uuid().safeParse(id.trim()).success) { setError('Enter a valid job ID (UUID).'); return; } navigate(`/bulk-imports/jobs/${id.trim()}`); }}><h2>Reopen an import job</h2><p>Paste a previously returned job ID to check its status.</p>{recent && <p><Link to={`/bulk-imports/jobs/${recent}`}>Reopen last accepted job on this browser</Link></p>}<div className="form-field"><label htmlFor="import-job-id">Job ID</label><input id="import-job-id" value={id} onChange={event => { setId(event.target.value); setError(''); }} aria-describedby={error ? 'job-id-error' : undefined} aria-invalid={!!error} /></div>{error && <p id="job-id-error" role="alert">{error}</p>}<button className="secondary-button" type="submit">Open job status</button></form>;
 }
 
 export function BulkImportPage() {
@@ -39,8 +42,8 @@ export function BulkImportPage() {
     setError(''); setSelection({ file: files[0], id: crypto.randomUUID() });
   };
   if (!canEdit) return <><h1>Import job status</h1><p>Your role permits reading existing job status. Starting an import requires OWNER, ADMIN or EDITOR.</p><JobLookup /></>;
-  return <><div className="page-heading"><h1>Bulk CSV import</h1><p>Upload, inspect, map and import products into the active organization.</p></div>
-    <section className="panel section-body"><h2>1. Select CSV file</h2><div className="bulk-dropzone" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(Array.from(event.dataTransfer.files)); }}><div className="form-field"><label htmlFor="csv-file">Choose a UTF-8 CSV file or drop it here</label><input id="csv-file" type="file" accept=".csv,text/csv" disabled={busy} onChange={event => { choose(Array.from(event.target.files ?? [])); event.target.value = ''; }} /></div></div>{error && <p role="alert">{error}</p>}{selection && <p>Selected file: <strong>{selection.file.name}</strong> ({selection.file.size.toLocaleString()} bytes)</p>}{busy && <p role="status">Submitting. Leaving this page does not cancel a job already accepted by the server.</p>}</section>
+  return <><div className="page-heading"><p><Link to="/products">Back to products</Link></p><h1>Import products from CSV</h1><p>Upload, inspect, map and import products into the active organization.</p></div>
+    <section className="panel section-body"><h2>1. Select CSV file</h2><div className="bulk-dropzone" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(Array.from(event.dataTransfer.files)); }}><div className="form-field"><label htmlFor="csv-file">Choose a UTF-8 CSV file or drop it here</label><input id="csv-file" type="file" accept=".csv,text/csv" disabled={busy} onChange={event => { choose(Array.from(event.target.files ?? [])); event.target.value = ''; }} /></div></div>{error && <p role="alert">{error}</p>}{selection && <p>Selected file: <strong>{selection.file.name}</strong> ({selection.file.size.toLocaleString()} bytes)</p>}{busy && <p>Leaving this page does not cancel a job already accepted by the server.</p>}</section>
     {selection && <UploadWorkflow key={selection.id} file={selection.file} selectionId={selection.id} busy={busy} setBusy={setBusy} markSaved={markSaved} />}
     <JobLookup />
   </>;
@@ -77,6 +80,7 @@ export function ImportJobPage() {
   return <JobStatus key={jobId} id={jobId} />;
 }
 function JobStatus({ id }: { id: string }) {
+  const location = useLocation();
   const query = useImportJob(id); const job = query.data; const client = useQueryClient(); const { userId, organizationId } = useBulkScope();
   useEffect(() => {
     if (job?.status !== 'COMPLETED') return;
@@ -84,11 +88,17 @@ function JobStatus({ id }: { id: string }) {
     void client.invalidateQueries({ queryKey: [...scope, 'catalog'] }); void client.invalidateQueries({ queryKey: [...scope, 'passports'] });
   }, [job?.status, client, userId, organizationId]);
   return <><div className="page-heading"><h1>Import job status</h1><p>Job ID: <code>{id}</code></p><p>Keep this URL to reopen the status in this organization.</p></div>
+    {location.state?.accepted && location.state.userId === userId && location.state.organizationId === organizationId && <p role="status" className="bulk-success">Your import job has been accepted by the server.{location.state.remembered ? ' You can reopen it from Bulk import on this browser.' : ' Bookmark this page to keep the job ID; browser storage is unavailable.'}</p>}
     <QueryMessage pending={query.isPending} error={query.error} retry={() => { void query.refetch(); }} fetching={query.isFetching} />
-    {job && !query.error && <section className="panel section-body"><h2 aria-live="polite">{job.status}</h2>
-      {['QUEUED', 'RUNNING'].includes(job.status) && <p>The job was accepted and is processing. Acceptance is not completion. Status refreshes every three seconds while this page is active. Leaving the page stops polling but does not cancel the job.</p>}
-      {job.status === 'COMPLETED' && <p role="status">Import completed. Open Products or Passports to review the created resources and drafts. Passports have not been published.</p>}
-      {job.status === 'FAILED' && <p role="alert">Import failed. Failure code: <strong>{job.errorCode ?? 'Not provided by server'}</strong>. Correct the CSV or mapping and start a new submission. Detailed row diagnostics are not provided by the job endpoint.</p>}
+    {query.error && <p role="alert">Unable to refresh job status. This does not mean the import failed. Use Retry to check again; do not submit another import to refresh its status.</p>}
+    {job && <section className="panel section-body"><h2 aria-live="polite">{job.status}</h2>{query.error && <p>Last known status. Updates are paused until a successful refresh.</p>}
+      {['QUEUED', 'RUNNING'].includes(job.status) && <div role="status" aria-live="polite" aria-busy={!query.error}>
+        {!query.error && <span className="bulk-spinner" aria-hidden="true" />}
+        <p>{job.status === 'QUEUED' ? 'Your import has been accepted and is waiting to be processed.' : 'Your CSV file is being processed.'}</p>
+        <p>{query.error ? 'Automatic updates are paused.' : 'Status refreshes every three seconds while this page is active.'} Leaving this page does not cancel the job.</p>
+      </div>}
+      {job.status === 'COMPLETED' && <p role="status" className="bulk-success">Import completed successfully. Products and passport drafts are ready for review. Passports have not been published.</p>}
+      {job.status === 'FAILED' && <div role="alert" className="bulk-validation"><p>Import failed. Error code: <strong>{job.errorCode ?? 'Not provided by server'}</strong>.</p><p>{job.errorCode === 'IMPORT_ACCESS_DENIED' ? 'Import permission is no longer available. Ask an organization administrator to check your access.' : job.errorCode === 'IMPORT_FILE_ERROR' ? 'The server could not read the uploaded file. Contact support before submitting again.' : job.errorCode === 'IMPORT_RETRY_EXHAUSTED' ? 'The server could not finish processing after repeated worker attempts. Contact support with this job ID.' : 'The server could not complete this import. Check the CSV values, mapping and duplicate product identifiers. Contact support with this job ID if the cause is unclear.'}</p></div>}
       <Details entries={[
         ['Created', new Date(job.createdAt).toLocaleString()], ['Started', job.startedAt ? new Date(job.startedAt).toLocaleString() : 'Not reported'], ['Completed', job.completedAt ? new Date(job.completedAt).toLocaleString() : 'Not reported'],
         ...(job.totalRows !== null ? [['Total rows', String(job.totalRows)] as [string, string]] : []),

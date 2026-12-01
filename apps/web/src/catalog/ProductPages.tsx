@@ -7,6 +7,7 @@ import { useCatalogScope } from './useCatalog';
 import { catalogApi } from './catalogApi';
 import { useCategories, useProduct } from './catalogRouteContext';
 import { CreateProductForm, EditProductForm } from './CatalogForms';
+import { useConfirmLeave } from '../shared/unsavedChangesContext';
 import { DeleteAction, Details, QueryMessage } from './CatalogUI';
 
 export function CatalogGate() {
@@ -27,11 +28,12 @@ export function ProductListPage() {
   const query = useQuery({ queryKey: [...key, 'products'], queryFn: ({ signal }) => catalogApi.products(organizationId, signal) });
   const categories = useCategories();
   const [creating, setCreating] = useState(false);
+  const confirmLeave = useConfirmLeave();
   const navigate = useNavigate();
   return <>
     <div className="page-heading"><h1>Product catalog</h1><p>Products belonging to the active organization.</p></div>
-    <div className="catalog-toolbar">{canEdit && <button className="secondary-button" onClick={() => setCreating(true)} disabled={creating}>Create product</button>}<button className="secondary-button" onClick={() => { void query.refetch(); }} disabled={query.isFetching || !!query.error}>Refresh</button></div>
-    {canEdit && creating && <section className="panel section-body"><QueryMessage pending={categories.isPending} error={categories.error} retry={() => { void categories.refetch(); }} fetching={categories.isFetching} />
+    <div className="catalog-toolbar">{canEdit && <button className="secondary-button" onClick={() => setCreating(true)} disabled={creating}>Create product</button>}<Link className="secondary-button" to="/bulk-imports">CSV import status</Link><button className="secondary-button" onClick={() => { void query.refetch(); }} disabled={query.isFetching || !!query.error}>Refresh</button></div>
+    {canEdit && creating && <section className="panel section-body"><div className="form-field"><label htmlFor="product-creation-method">How would you like to add products?</label><select id="product-creation-method" value="manual" onChange={event => { if (event.target.value === 'csv' && confirmLeave()) navigate('/bulk-imports'); }}><option value="manual">Enter one product manually</option><option value="csv">Import products from CSV</option></select><p>CSV import creates a product and a populated passport draft for each row.</p></div><QueryMessage pending={categories.isPending} error={categories.error} retry={() => { void categories.refetch(); }} fetching={categories.isFetching} />
       {!categories.isPending && !categories.error && <CreateProductForm categories={categories.data ?? []} cancel={() => setCreating(false)} done={product => navigate(`/products/${product.id}`)} />}
       {(categories.isPending || categories.error) && <button className="secondary-button" onClick={() => setCreating(false)}>Cancel</button>}
     </section>}

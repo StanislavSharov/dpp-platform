@@ -83,7 +83,7 @@ th, td { padding: 10px 8px; border-bottom: 1px solid var(--color-border); white-
 .password-field button { margin: 7px 0; padding: 0 12px; border: 0; border-left: 1px solid var(--color-border); background: white; color: var(--color-accent); cursor: pointer; font-weight: 600; }
 .primary-button { width: 100%; min-height: 40px; margin-top: 24px; border: 1px solid var(--color-accent); border-radius: 3px; color: white; background: var(--color-accent); font-weight: 600; cursor: pointer; }
 .primary-button:hover:not(:disabled) { background: #075ba8; }
-.primary-button:disabled { opacity: .65; cursor: wait; }
+.primary-button:disabled { opacity: .65; cursor: not-allowed; }
 .login-help { border-top: 1px solid var(--color-border); margin: 24px 0 0; padding-top: 18px; font-size: .8125rem; }
 .form-error { padding: 10px 12px; color: #8d1711; background: #fff3f2; border: 1px solid #d99591; border-left: 3px solid #b42318; border-radius: 3px; }
 

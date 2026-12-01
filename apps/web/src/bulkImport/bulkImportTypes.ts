@@ -18,11 +18,18 @@ export type AiMappingRequest = z.infer<typeof aiRequestSchema>;
 export type AiMappingResponse = z.infer<typeof aiResponseSchema>;
 export type BulkImportJob = z.infer<typeof importJobSchema>;
 export type MappingRow = { source: string; target: string };
-export type MappingTarget = { value: string; type: string };
+export type MappingTarget = { value: string; type: string; label?: string };
+export function mappingLabel(value: string, targets: MappingTarget[]): string {
+  return targets.find(target => target.value === value)?.label ?? value;
+}
+function fieldLabel(name: string): string {
+  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 export function mappingTargets(definition: JsonObject): MappingTarget[] {
   const properties = isObject(definition.properties) ? definition.properties : {};
-  return [{ value: 'product.identifier', type: 'string (required)' }, { value: 'product.name', type: 'string (required)' },
-    ...Object.entries(properties).flatMap(([name, property]) => isObject(property) && typeof property.type === 'string' && ['string', 'number', 'integer', 'boolean'].includes(property.type) ? [{ value: `passport.${name}`, type: property.type }] : [])];
+  return [{ value: 'product.identifier', label: 'Product identifier / SKU (required)', type: 'string (required)' }, { value: 'product.name', label: 'Product name (required)', type: 'string (required)' },
+    ...Object.entries(properties).flatMap(([name, property]) => isObject(property) && typeof property.type === 'string' && ['string', 'number', 'integer', 'boolean'].includes(property.type) ? [{ value: `passport.${name}`, label: `${typeof property.title === 'string' && property.title.trim() ? property.title : fieldLabel(name)} (passport)`, type: property.type }] : [])];
 }
 export function mappingProblems(rows: MappingRow[], headers: string[], targets: MappingTarget[]): string[] {
   const errors: string[] = []; const sources = new Set<string>(); const used = new Set<string>(); const jsonKeys = new Set<string>();

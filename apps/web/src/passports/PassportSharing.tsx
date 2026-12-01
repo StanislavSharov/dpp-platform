@@ -32,6 +32,6 @@ export function PassportSharing({ passport }: { passport: Passport }) {
     <p className="public-link"><a href={publicLink} target="_blank" rel="noopener noreferrer">{publicLink}</a></p>{copy && <p role="status">{copy}</p>}
     {query.error instanceof ApiError && query.error.status === 404 ? <p role="alert">QR unavailable: the passport is missing or no longer published.</p> : <QueryMessage pending={query.isPending} error={query.error} retry={() => { void query.refetch(); }} fetching={query.isFetching} />}
     {query.data && !query.error && <QrImage blob={query.data} id={passport.id} />}
-    {passport.publishedData && <details><summary>View current published data</summary><PublishedData value={passport.publishedData} /></details>}
+    {passport.publishedData && <details open><summary>Current published data</summary><PublishedData value={passport.publishedData} /></details>}
   </section>;
 }

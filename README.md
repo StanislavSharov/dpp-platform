@@ -1,176 +1,273 @@
-DPP Platform
-Digital Product Passport Management System
+# DPP Platform
 
+**Digital Product Passport Management System**
 
+![Java 21](https://img.shields.io/badge/Java-21-E76F00?style=flat-square)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=20232A)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![OpenAI API](https://img.shields.io/badge/OpenAI_API-202123?style=flat-square)
+![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=flat-square&logo=springsecurity&logoColor=white)
 
+A full-stack, multi-tenant platform for creating, validating and publishing Digital Product Passports. It connects product records with versioned JSON schemas, guided passport authoring and CSV imports, with optional AI-assisted column mapping.
 
+**Status:** Portfolio project under active development. Hosted deployment is in preparation.
 
+[Features](#key-features) / [Architecture](#system-architecture) / [Local setup](#getting-started) / [Testing](#testing)
 
+## Overview
 
-A full-stack, multi-tenant platform for creating, validating, managing and publishing Digital Product Passports (DPPs).
+Organizations manage their products, manufacturing batches and individual items in an isolated workspace. A guided wizard turns manually entered, existing product or CSV data into a passport draft; users validate it against a fixed schema version before publishing a public page and sharing its QR code.
 
-Designed to help organizations turn structured product information into shareable digital passports through schema-driven editing, product traceability, CSV imports and optional AI-assisted data mapping.
-
-Project status: Portfolio MVP under active development. Hosted deployment is in preparation.
-
-Features · Architecture · Technology stack · Run locally · Tests
-Overview
-DPP Platform gives organizations a workspace for managing product records and turning structured product information into digital passports. Users can create and edit drafts, validate them against versioned JSON schemas, publish passports, and share published information through a public link or QR code.
-
-The project explores Digital Product Passport workflows; it does not claim certification or full compliance with any particular regulatory standard.
-Features
-- Organization workspaces: multi-tenant access control and organization-scoped data.
-- Identity and access management: email verification, JWT access tokens, rotating refresh tokens, and organization roles (Owner, Admin, Editor, Viewer).
-- Product catalog: products, batches, individual items and battery-specific product data.
-- Schema management: versioned JSON schemas and system-administrator controls.
-- Passport authoring: schema-driven forms, JSON editing, drafts, validation and publication.
-- Public passports: public read-only passport pages and QR-code sharing.
-- CSV imports: file previews, manual column mapping and background bulk-import jobs.
-- AI-assisted mapping: optional OpenAI-powered suggestions, validated on the server and reviewed by the user before application.
-<!-- Add the following section after capturing real screenshots with synthetic data.
+The project demonstrates Java full-stack engineering across authentication, authorization, relational and JSON data, transactional workflows and external integrations. It explores DPP workflows without claiming regulatory certification.
 
 ## Screenshots
 
-| Product catalog | Passport editor |
-| --- | --- |
-| ![Product catalog](assets/screenshots/product-catalog.png) | ![Passport editor](assets/screenshots/passport-editor.png) |
+Real captures from the local development application. Click an image to view it at full size. Some navigation labels reflect an earlier UI revision; the QR code points to a local development URL.
 
-| AI-assisted CSV mapping | Published passport |
-| --- | --- |
-| ![CSV mapping](assets/screenshots/csv-mapping.png) | ![Published passport](assets/screenshots/public-passport.png) |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="assets/screenshots/dashboard.png"><img src="assets/screenshots/dashboard.png" alt="Workspace overview" width="100%" /></a><br />
+      <strong>Workspace overview</strong><br />Account and active organization workspace.
+    </td>
+    <td width="50%" valign="top">
+      <a href="assets/screenshots/team-management.png"><img src="assets/screenshots/team-management.png" alt="Team management" width="100%" /></a><br />
+      <strong>Team management</strong><br />Organization membership and role management.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="assets/screenshots/csv-mapping.png"><img src="assets/screenshots/csv-mapping.png" alt="AI-assisted CSV mapping" width="100%" /></a><br />
+      <strong>AI-assisted CSV mapping</strong><br />Review recommendations before applying column mappings.
+    </td>
+    <td width="50%" valign="top">
+      <a href="assets/screenshots/public-passport.png"><img src="assets/screenshots/public-passport.png" alt="Public Digital Product Passport" width="100%" /></a><br />
+      <strong>Public Digital Product Passport</strong><br />Published battery specifications in a public read-only view.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <a href="assets/screenshots/qr-sharing.png"><img src="assets/screenshots/qr-sharing.png" alt="Publication and QR sharing" width="75%" /></a><br />
+      <strong>Publication and QR sharing</strong><br />Public passport links and downloadable QR codes.
+    </td>
+  </tr>
+</table>
 
-### QR-code sharing and team management
+## Key Features
 
-| QR sharing | Team management |
-| --- | --- |
-| ![QR sharing](assets/screenshots/qr-sharing.png) | ![Team management](assets/screenshots/team-management.png) |
+- **Organization workspaces:** multi-tenant organization and team management with `OWNER`, `EDITOR` and `VIEWER` roles; separate `SYSTEM_ADMIN` privileges for global administration.
+- **Authentication:** email verification, RSA-signed JWT access tokens, rotating refresh tokens and session revocation.
+- **Product catalog:** products, manufacturing batches, individual items and battery-specific chemistry, voltage, capacity and energy data.
+- **Schema management:** immutable JSON Schema versions and server-side validation, with dynamic forms for supported schema structures and an Advanced JSON editor.
+- **Passport lifecycle:** guided creation, Product Data prefill, editable drafts, validation and publication. Publishing replaces the current public payload and removes the published draft.
+- **Public sharing:** read-only passport pages accessible without sign-in, public links and downloadable QR codes.
+- **CSV workflows:** single-product draft import with preview and mapping review; background bulk imports that create products and drafts with job-status tracking.
+- **AI-assisted mapping:** optional suggestions from the OpenAI Responses API, checked against allowed fields and reviewed by the user before application.
 
--->Architecture
+Additional fields are preserved in draft JSON. Strict schema rules still apply: fields forbidden by the selected version block validation. Published payloads, including permitted additional fields, are public.
+
+## System Architecture
+
+A **modular monolith**: one Spring Boot application with domain-oriented modules, a React SPA and PostgreSQL. The CSV worker runs inside the backend; Docker Compose currently provides the local database.
+
 ```mermaid
-flowchart TD
-    Browser[React + TypeScript SPA]
-    API[Spring Boot REST API]
-    Auth[Spring Security / JWT / organization roles]
-    Services[Product, passport, schema and import services]
-    DB[(PostgreSQL)]
-    Files[Local import file storage]
-    AI[OpenAI Responses API]
-    Mail[SMTP provider]
+flowchart LR
+    subgraph Client["Client"]
+        UI["React + TypeScript"]
+    end
 
-    Browser -->|HTTP / JSON| API
-    API --> Auth
-    Auth --> Services
-    Services -->|Spring Data JPA| DB
-    Services --> Files
-    Services -->|Optional mapping suggestions| AI
-    Services -->|Email verification| Mail
+    subgraph Backend["Spring Boot / Modular Monolith"]
+        direction TB
+        API["REST API / Spring Security<br/>JWT authentication<br/>Organization-level authorization"]
+        Modules["Business modules<br/>Catalog / Passports / Schemas / Identity"]
+        Worker["Background CSV import worker"]
+        JPA["Spring Data JPA / Hibernate"]
+        Flyway["Flyway migrations"]
+        API --> Modules
+        Worker --> Modules
+        Modules --> JPA
+    end
+
+    subgraph Infrastructure["Data & Integrations"]
+        DB[("PostgreSQL")]
+        Files["Local CSV file storage"]
+        AI["OpenAI Responses API"]
+        SMTP["SMTP provider"]
+    end
+
+    UI -->|HTTP / JSON| API
+    JPA --> DB
+    Flyway --> DB
+    Worker -->|Claim persisted jobs| DB
+    Worker -->|Read uploads| Files
+    Modules -->|Store uploads| Files
+    Modules -->|Mapping suggestions| AI
+    Modules -->|Email verification| SMTP
+
+    classDef client fill:#EAF3FC,stroke:#3178C6,color:#172B4D;
+    classDef backend fill:#F0F7EC,stroke:#6B9651,color:#20351A;
+    classDef external fill:#F5F6F8,stroke:#8793A1,color:#263238;
+    class UI client;
+    class API,Modules,Worker,JPA,Flyway backend;
+    class DB,Files,AI,SMTP external;
 ```
-The backend is organized into domain-focused modules with API, application, domain and persistence packages where appropriate. The frontend is a React SPA with feature-oriented modules and TanStack Query for server state.
-Technology stack
-Backend	Frontend	Data and tooling
-Java 21	React 19	PostgreSQL 18
-Spring Boot 4.1	TypeScript	Flyway
-Spring Security	Vite	Docker Compose
-Spring Data JPA / Hibernate	TanStack Query	Maven Wrapper
-JSON Schema Validator	React Hook Form / Zod	JUnit / Testcontainers / Vitest
-OpenAI Responses API / SMTP	React Router	npm
 
+## Technology Stack
 
-Repository structure
+Versions below reflect the Maven configuration, npm lockfile and Compose image.
+
+| Category | Technologies |
+| --- | --- |
+| Backend | Java **21**, Spring Boot **4.1.1**, Spring MVC, Spring Data JPA / Hibernate, Bean Validation |
+| Frontend | React **19.3.0**, TypeScript **6.0.3**, Vite **8.3.1**, React Router **8.5.2**, TanStack Query **5.108.0**, React Hook Form, Zod |
+| Database | PostgreSQL **18.6**, JSONB, Flyway migrations |
+| Security | Spring Security, OAuth2 Resource Server, RSA-signed JWTs, hashed refresh tokens, organization roles |
+| AI Integration | OpenAI **Responses API**, Spring RestClient, structured JSON output validation |
+| Testing | JUnit, Mockito, Spring MockMvc, Testcontainers / PostgreSQL, Vitest **4.1.12**, React Testing Library |
+| Development Tools | Maven Wrapper, npm, Docker Compose, OpenSSL, Oxlint |
+
+## Engineering Highlights
+
+| Decision | Practical value |
+| --- | --- |
+| Domain-oriented modules | API, application, domain and persistence packages keep responsibilities close to each business capability. |
+| Stateless JWT authentication | RSA signatures and issuer/audience checks validate access tokens without a server-side HTTP session. Refresh sessions are persisted separately. |
+| Hashed, rotating refresh tokens | Only SHA-256 token hashes are stored; successful refresh revokes the old token and issues a new one. |
+| Tenant isolation and server authorization | Organization-scoped lookups and method-level permission checks enforce access independently of UI visibility. |
+| Transactions and concurrency control | Transactional publication/import flows prevent partial writes; optimistic versions and targeted database locks protect concurrent changes. |
+| Immutable schema versions | Each draft references an explicit validation contract; later schema versions do not rewrite it. |
+| Persistent background import jobs | A scheduled worker claims jobs, rechecks the author's permissions and records completion or failure outside the upload request. |
+| Validated AI suggestions | Structured output, allowed-field checks and duplicate detection keep provider responses within the mapping contract. |
+| Flyway and Testcontainers | Versioned SQL migrations and tests against disposable PostgreSQL databases exercise persistence, authorization and lifecycle behavior. |
+
+## Repository Structure
+
+```text
 .
-├── apps/
-│   ├── dpp-api/             # Spring Boot API
-│   │   ├── src/main/java/   # Domain-focused backend modules
-│   │   ├── src/main/resources/
-│   │   │   └── db/migration/ # Flyway migrations
-│   │   ├── src/test/        # Backend tests
-│   │   └── pom.xml
-│   └── web/                 # React / TypeScript frontend
-│       ├── auth/            # Authentication and session handling
-│       ├── src/             # Pages, features and shared UI
-│       ├── tests/           # Frontend tests
-│       └── package.json
-└── compose.yaml             # Local PostgreSQL service
-Run locally
-Prerequisites
-- Java 21
-- Node.js 22.12+ (or a compatible later LTS release) and npm
-- Docker with Docker Compose
-- OpenSSL for local RSA key generation
-- SMTP credentials for a mail provider if testing registration and verification
-Run the following examples from the repository root in Bash (Git Bash on Windows is also an option). Use local-only credentials, never production secrets.
-1. Start PostgreSQL
-Create a local .env next to compose.yaml:
-DB_PASSWORD='REPLACE_WITH_A_NEW_LOCAL_PASSWORD'
-Do not commit this file. Then run:
+|-- apps/
+|   |-- dpp-api/
+|   |   |-- src/main/java/com/stanislavsharov/dpp/
+|   |   |   `-- auth, organization, product, passportdraft, bulkimport, ...
+|   |   |-- src/main/resources/db/migration/
+|   |   |-- src/test/
+|   |   `-- pom.xml
+|   `-- web/
+|       |-- auth/                 # Authentication and session handling
+|       |-- src/                  # Feature modules, routes and shared UI
+|       |-- tests/
+|       `-- package.json
+|-- assets/screenshots/           # Portfolio screenshot assets
+|-- compose.yaml                  # Local PostgreSQL service
+`-- README.md
+```
+
+## Getting Started
+
+### Prerequisites
+
+- **Java 21** and **Node.js 22.22+** (or a compatible newer LTS) with npm.
+- **Docker Engine/Desktop with Compose**; Docker is also required for integration tests.
+- **OpenSSL** for local RSA keys and an **SMTP account with STARTTLS** for email verification.
+- An OpenAI API key only if you want to use AI mapping.
+
+The commands below use **Bash** (including Git Bash on Windows), starting at the repository root.
+
+### 1. Configure the local environment
+
+Create an untracked `.env` in the repository root. Replace every placeholder with your own local configuration:
+
+```dotenv
+DB_URL=jdbc:postgresql://localhost:5433/dpp_platform
+DB_USER=dpp_user
+DB_PASSWORD='REPLACE_WITH_A_LOCAL_DATABASE_PASSWORD'
+JWT_PRIVATE_KEY=file:./.local-keys/private.pem
+JWT_PUBLIC_KEY=file:./.local-keys/public.pem
+SMTP_HOST=REPLACE_WITH_SMTP_HOST
+SMTP_PORT=587
+SMTP_USERNAME=REPLACE_WITH_SMTP_USERNAME
+SMTP_PASSWORD='REPLACE_WITH_SMTP_PASSWORD'
+SMTP_FROM=REPLACE_WITH_AUTHORIZED_SENDER
+FRONTEND_BASE_URL=http://localhost:5173
+# Optional: uncomment both to enable AI suggestions.
+# OPENAI_API_KEY=REPLACE_WITH_OPENAI_API_KEY
+# OPENAI_MODEL=REPLACE_WITH_A_SUPPORTED_MODEL
+```
+
+Compose reads `.env`; Spring Boot does **not** automatically load it. Export it in the backend terminal, or supply the same variables in your IDE run configuration. Never commit credentials or private keys.
+
+### 2. Start PostgreSQL and generate signing keys
+
+```bash
 docker compose up -d postgres
-The default local database is dpp_platform, user dpp_user, listening on 127.0.0.1:5433. Docker Compose only applies its initial database password when creating a fresh database volume. For an existing volume, use the actual database password or rotate it separately; do not delete the volume to change a password.
-2. Generate local JWT signing keys
+
 mkdir -p apps/dpp-api/.local-keys
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
   -out apps/dpp-api/.local-keys/private.pem
 openssl pkey -in apps/dpp-api/.local-keys/private.pem -pubout \
   -out apps/dpp-api/.local-keys/public.pem
-Keep the private key outside Git and restrict its file permissions. The private key must be PKCS#8 and the public key X.509/SPKI PEM.
-3. Configure and run the backend
-In IntelliJ IDEA, create a Spring Boot run configuration with the repository root as the working directory. Supply the following environment variables (example values only):
-Variable	Local example or description
-DB_URL	jdbc:postgresql://localhost:5433/dpp_platform
-DB_USER	dpp_user
-DB_PASSWORD	Same local database password used above
-JWT_PRIVATE_KEY	file:./apps/dpp-api/.local-keys/private.pem
-JWT_PUBLIC_KEY	file:./apps/dpp-api/.local-keys/public.pem
-SMTP_HOST	Your SMTP provider's hostname
-SMTP_PORT	587
-SMTP_USERNAME	Your SMTP username
-SMTP_PASSWORD	Your SMTP password or app-specific credential
-SMTP_FROM	A sender address authorized by your provider
-FRONTEND_BASE_URL	http://localhost:5173
-OPENAI_API_KEY	Optional; leave unset to disable AI mapping
-OPENAI_MODEL	Optional; set to a supported model available to your API project
+```
 
+PostgreSQL is exposed locally at `127.0.0.1:5433`, with database `dpp_platform` and user `dpp_user`. Use the existing database password if the Docker volume was initialized earlier; changing `.env` does not rotate that password. Generate keys only once and restrict access to the private key.
 
-Alternatively, set these variables in the shell before starting the API using the Maven Wrapper. When starting from apps/dpp-api, adjust the JWT file paths to file:./.local-keys/private.pem and file:./.local-keys/public.pem, or use absolute file URIs.
+### 3. Start the backend
+
+From the repository root, load your own trusted `.env` and run:
+
+```bash
+set -a
+source .env
+set +a
 cd apps/dpp-api
 ./mvnw spring-boot:run
-On Windows PowerShell, use .\mvnw.cmd spring-boot:run from the backend directory after configuring the environment variables.
+```
 
-The API listens on port 8080. Flyway applies the database migrations at startup. Email verification requires a working SMTP configuration.
-4. Run the frontend
+The example JWT paths are relative to **`apps/dpp-api`**, which must also be the working directory when using these values in an IDE. The API runs at `http://localhost:8080`; Flyway applies migrations at startup.
+
+On PowerShell, configure the same environment variables in your terminal or IDE, then run:
+
+```powershell
+cd apps/dpp-api
+.\mvnw.cmd spring-boot:run
+```
+
+### 4. Start the frontend
+
 In a separate terminal, from the repository root:
+
+```bash
 cd apps/web
 npm ci
 npm run dev
-Open http://localhost:5173. Vite proxies /api requests to the local backend on port 8080.
-Typical workflow
-1. Register and verify an email address, then sign in.
-2. Create or join an organization.
-3. Choose a product category and create a product record.
-4. Create a passport draft against an available schema version.
-5. Enter product information manually or import CSV data. Optionally request AI-assisted column mapping and review the suggestions.
-6. Validate the draft and publish the passport.
-7. Open the public passport page or share its QR code.
-Category and schema administration is restricted to system administrators. A fresh database may require an administrator and catalog/schema setup before this workflow can be completed.
-Tests and build
-Backend tests (Docker must be available for Testcontainers):
+```
+
+Open **http://localhost:5173**. Vite proxies `/api` requests to port `8080`.
+
+Register, verify your email and create an organization. Passport creation requires a schema version matching the product category. A fresh database has no seeded administrator account or passport schemas: provision a local `SYSTEM_ADMIN` role for a registered user, then create a schema and version through system administration. Organization ownership alone does not grant global schema administration.
+
+## Testing
+
+Run backend tests and package the application (Docker must be running):
+
+```bash
 cd apps/dpp-api
-./mvnw test
-Frontend checks (from the repository root, in a separate terminal):
+./mvnw verify
+```
+
+Use `.\mvnw.cmd verify` on PowerShell. Backend tests cover authorization, tenant isolation, draft validation/publication, concurrency, CSV imports and migrations; integration tests use Testcontainers.
+
+Run frontend checks from the repository root:
+
+```bash
 cd apps/web
 npm ci
-npm run test
+npm test
 npm run typecheck
+npx tsc -p tsconfig.test.json --noEmit
 npm run lint
 npm run build
-The repository includes backend integration and authorization tests, and frontend tests for session handling, catalog and passport workflows. Some frontend regression fixtures need updating after recent UI and API changes. A fresh full test run is required before claiming a passing release.
-Security and production readiness
-Implemented safeguards include server-side organization/role checks, password hashing, signed JWTs, hashed refresh tokens with rotation, input validation, and server-side OpenAI integration. Published passport content is intentionally public.
+```
 
-Before an unrestricted public deployment, remaining work includes cookie-endpoint CSRF protection, AI usage quotas, request and import limits, dependency scanning, production HTTPS and security headers, backups and end-to-end testing. Use dedicated production credentials and private database networking.
-
-AI is optional. CSV column names and sample values are sent to the configured AI provider only when AI suggestions are requested. Do not use confidential or personal data in demonstration imports. Model output is a suggestion, not an automatic database mutation.
-Roadmap
-- Deploy the MVP to a Linux VPS with HTTPS and restricted demonstration access.
-- Complete frontend regression tests and production security hardening.
-- Add stronger AI and import usage controls.
-- Prepare repeatable deployment and a later migration to AWS
+Frontend tests cover session handling, catalog workflows, passport creation and editor data preservation. Test commands are provided for reproducibility; this README does not assert a current all-green run or a coverage percentage.
